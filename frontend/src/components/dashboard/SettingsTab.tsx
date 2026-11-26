@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
+import { useProject } from "@/context/project-context";
 import { apiFetch, UserSettings } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import {
   Globe,
   Activity,
@@ -21,6 +23,19 @@ import {
   HelpCircle,
   Eye,
   EyeOff,
+  KeyRound,
+  ExternalLink,
+  ShieldCheck,
+  ChevronDown,
+  ChevronUp,
+  Sliders,
+  Settings2,
+  Trash2,
+  ArrowRight,
+  Laptop,
+  RefreshCw,
+  FileText,
+  Send,
 } from "lucide-react";
 
 const POPULAR_TIMEZONES = [
@@ -143,6 +158,7 @@ function formatDisplayDate(dateStr: string | null | undefined, tz: string): stri
 
 export function SettingsTab() {
   const { showToast } = useToast();
+  const { activeProject, projects, refreshProjects, setDefaultProject, deleteProject } = useProject();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -152,7 +168,12 @@ export function SettingsTab() {
   const [runningBatch, setRunningBatch] = useState(false);
   const [batchResult, setBatchResult] = useState<{ ok: boolean; message: string } | null>(null);
 
+  // Collapsible section states
+  const [showWpGuide, setShowWpGuide] = useState(false);
+  const [showAdvancedAi, setShowAdvancedAi] = useState(false);
+
   // Settings form states
+  const [projectName, setProjectName] = useState("");
   const [wpBaseUrl, setWpBaseUrl] = useState("");
   const [wpApiUser, setWpApiUser] = useState("");
   const [wpAppPassword, setWpAppPassword] = useState("");
@@ -160,7 +181,8 @@ export function SettingsTab() {
   const [hasWpPassword, setHasWpPassword] = useState(false);
   const [aiProvider, setAiProvider] = useState<"gemini" | "openai">("gemini");
   const [aiApiKey, setAiApiKey] = useState("");
-  const [publishPosture, setPublishPosture] = useState<"always_draft" | "auto_publish">("always_draft");
+  const [showAiApiKey, setShowAiApiKey] = useState(false);
+  const [publishPosture, setPublishPosture] = useState<"always_draft" | "auto_publish">("auto_publish");
   const [dailyQuota, setDailyQuota] = useState(1);
   const [scheduledTime, setScheduledTime] = useState("09:00");
   const [cronTz, setCronTz] = useState("Asia/Kolkata");
@@ -179,14 +201,15 @@ export function SettingsTab() {
   const loadSettings = async () => {
     setLoading(true);
     try {
-      const data = await apiFetch<{ settings: UserSettings & { has_wp_password?: boolean } }>("/api/dashboard/settings");
+      const data = await apiFetch<{ settings: UserSettings & { has_wp_password?: boolean; project_name?: string } }>("/api/dashboard/settings");
       if (data.settings) {
+        setProjectName(data.settings.project_name || activeProject?.name || "");
         setWpBaseUrl(data.settings.wp_base_url || "");
         setWpApiUser(data.settings.wp_api_user || "");
         setWpAppPassword((data.settings as any).wp_app_password || data.settings.wp_app_password_encrypted || "");
         setHasWpPassword(Boolean(data.settings.has_wp_password));
         setAiProvider(data.settings.ai_provider || "gemini");
-        setPublishPosture(data.settings.publish_posture || "always_draft");
+        setPublishPosture(data.settings.publish_posture || "auto_publish");
         setDailyQuota(data.settings.daily_quota || 1);
         setScheduledTime(cronToTimeString(data.settings.cron_schedule));
         setCronTz(data.settings.cron_timezone || "Asia/Kolkata");
@@ -203,7 +226,9 @@ export function SettingsTab() {
 
   useEffect(() => {
     loadSettings();
-  }, []);
+  }, [activeProject?.id]);
+
+  const isWpConfigured = Boolean(wpBaseUrl && wpApiUser && (hasWpPassword || wpAppPassword));
 
   const handleTestWordPress = async () => {
     setTesting(true);
@@ -223,7 +248,7 @@ export function SettingsTab() {
       });
 
       if (res.ok) {
-        setTestResult({ ok: true, message: res.message || "Connection verified successfully!" });
+        setTestResult({ ok: true, message: res.message || "WordPress REST API connected and authorized successfully!" });
         showToast("WordPress connected successfully!", "success");
       } else {
         setTestResult({ ok: false, message: res.error || "Connection refused" });
@@ -248,6 +273,7 @@ export function SettingsTab() {
       await apiFetch("/api/dashboard/settings", {
         method: "POST",
         body: {
+          name: projectName.trim() || undefined,
           wp_base_url: cleanedUrl || wpBaseUrl.trim(),
           wp_api_user: wpApiUser.trim(),
           wp_app_password: wpAppPassword || undefined,
@@ -261,7 +287,8 @@ export function SettingsTab() {
         } as any,
       });
 
-      showToast("Settings and distributed posting schedule saved!", "success");
+      showToast("WordPress & schedule settings saved successfully!", "success");
+      await refreshProjects();
       await loadSettings();
     } catch (err: any) {
       showToast(err.message || "Failed to save settings", "error");
@@ -274,7 +301,7 @@ export function SettingsTab() {
     setRunningBatch(true);
     setBatchResult(null);
     try {
-      showToast("Starting scheduled run... Please wait.", "info");
+      showToast("Publishing next article from queue... Please wait.", "info");
       const res = await apiFetch<{
         ok: boolean;
         successCount: number;
@@ -288,15 +315,15 @@ export function SettingsTab() {
       if (res.ok && res.successCount > 0) {
         setBatchResult({
           ok: true,
-          message: `Successfully posted ${res.successCount} article(s) to WordPress!`,
+          message: `Successfully generated and published ${res.successCount} article to WordPress!`,
         });
-        showToast(`Scheduled run successful! (${res.successCount} posted)`, "success");
+        showToast(`Article published successfully!`, "success");
       } else if (res.ok && res.keywordsProcessed.length === 0) {
         setBatchResult({
           ok: false,
-          message: res.messages[0] || "No planned keywords found in your queue to publish.",
+          message: res.messages[0] || "No planned keywords found in your queue to publish. Add keywords in the Keywords tab first.",
         });
-        showToast("No planned keywords found in queue", "error");
+        showToast("No planned keywords in queue", "error");
       } else {
         const errorDetail = res.messages.join("; ") || "Scheduled run encountered errors.";
         setBatchResult({
@@ -327,246 +354,305 @@ export function SettingsTab() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div className="space-y-6 w-full">
+      {/* ── Top Header & Live Status ─────────────────────────────── */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">WordPress & Automation Settings</h2>
-          <p className="text-sm text-slate-500">
-            Configure your WordPress connection, AI engine, and multi-post daily automated schedule.
+          <div className="flex items-center space-x-2">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+              WordPress &amp; Automation
+            </h2>
+            {activeProject?.name && (
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+                {activeProject.name}
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Connect your WordPress website and automate your hands-free daily publishing schedule.
           </p>
         </div>
 
-        {/* Live Automation Status Pill */}
-        <div className="flex items-center space-x-2">
-          {isAutomationEnabled ? (
-            <div className="inline-flex items-center space-x-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 shadow-sm">
+        {/* Live Status Indicators */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* WP Status */}
+          {isWpConfigured ? (
+            <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-medium">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Daily Automation Active</span>
+              <span>WordPress Ready</span>
             </div>
           ) : (
-            <div className="inline-flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600">
-              <span className="w-2 h-2 rounded-full bg-slate-400" />
-              <span>Daily Automation Paused</span>
+            <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-medium">
+              <span className="w-2 h-2 rounded-full bg-amber-500" />
+              <span>WP Setup Needed</span>
+            </div>
+          )}
+
+          {/* Autopilot Status */}
+          {isAutomationEnabled ? (
+            <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold shadow-xs">
+              <Zap className="w-3.5 h-3.5 text-indigo-600 animate-bounce" />
+              <span>Autopilot Active ({dailyQuota}/day)</span>
+            </div>
+          ) : (
+            <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-xs font-medium">
+              <Clock className="w-3.5 h-3.5 text-slate-400" />
+              <span>Autopilot Paused</span>
             </div>
           )}
         </div>
       </div>
 
       <form onSubmit={handleSaveSettings} className="space-y-6" autoComplete="off">
-        {/* Hidden dummy fields to prevent browser password managers from injecting site login into WordPress inputs */}
+        {/* Hidden inputs to avoid browser password managers filling personal passwords */}
         <input type="text" name="prevent_autofill_username" className="hidden" tabIndex={-1} autoComplete="off" />
         <input type="password" name="prevent_autofill_password" className="hidden" tabIndex={-1} autoComplete="new-password" />
 
-        {/* WordPress Connection Card */}
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div className="flex items-center space-x-2 text-slate-800 font-bold">
-              <Globe className="w-5 h-5 text-indigo-600" />
-              <span>WordPress REST API Connection</span>
+        {/* ── CARD 1: WordPress Connection & Project Info ──────────── */}
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+          {/* Card Header */}
+          <div className="p-5 sm:p-6 bg-gradient-to-r from-slate-50 via-white to-indigo-50/20 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/20 shrink-0">
+                <Globe className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900 flex items-center space-x-2">
+                  <span>WordPress Site Connection</span>
+                  {hasWpPassword && (
+                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                      <Check className="w-3 h-3 text-emerald-600" />
+                      Connected
+                    </span>
+                  )}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Connect via WordPress REST API using a secure Application Password.
+                </p>
+              </div>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={testing}
-              onClick={handleTestWordPress}
-              className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-200 flex items-center space-x-1"
-            >
-              <Activity className={`w-3.5 h-3.5 ${testing ? "animate-spin" : ""}`} />
-              <span>{testing ? "Testing..." : "Test Connection"}</span>
-            </Button>
+
+            {/* Test Connection Button */}
+            <div className="flex items-center space-x-2 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={testing || !wpBaseUrl || !wpApiUser}
+                onClick={handleTestWordPress}
+                className="bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200 hover:border-emerald-300 text-xs font-semibold shadow-xs flex items-center space-x-1.5 transition"
+              >
+                <Activity className={`w-3.5 h-3.5 ${testing ? "animate-spin text-emerald-600" : "text-emerald-500"}`} />
+                <span>{testing ? "Testing Connection..." : "Test WordPress Connection"}</span>
+              </Button>
+            </div>
           </div>
 
-          {testResult && (
-            <div
-              className={`p-3 rounded-lg text-xs font-medium flex items-center space-x-2 ${
-                testResult.ok
-                  ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                  : "bg-rose-50 text-rose-800 border border-rose-200"
-              }`}
-            >
-              {testResult.ok ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-              ) : (
-                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-              )}
-              <span>{testResult.message}</span>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                WordPress Base URL
-              </label>
-              <Input
-                type="url"
-                name="wp_remote_site_base_url"
-                value={wpBaseUrl}
-                onChange={(e) => setWpBaseUrl(e.target.value)}
-                onBlur={() => {
-                  if (wpBaseUrl.trim()) {
-                    setWpBaseUrl(cleanSiteUrl(wpBaseUrl));
-                  }
-                }}
-                placeholder="https://yourblog.com"
-                required
-                autoComplete="off"
-              />
-              <span className="text-[11px] text-slate-400">Root URL of your WordPress site</span>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">WP Username</label>
-              <Input
-                type="text"
-                name="wp_remote_site_username_field"
-                value={wpApiUser}
-                onChange={(e) => setWpApiUser(e.target.value)}
-                placeholder="admin"
-                required
-                autoComplete="off"
-                data-lpignore="true"
-                data-1p-ignore="true"
-              />
-              <span className="text-[11px] text-slate-400">Author or Admin user on WordPress</span>
-            </div>
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-semibold text-slate-600">Application Password</label>
-                {hasWpPassword && (
-                  <span className="text-[10px] text-emerald-600 font-semibold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                    ✓ Saved
-                  </span>
+          <div className="p-5 sm:p-6 space-y-5">
+            {/* Live Test Result Banner */}
+            {testResult && (
+              <div
+                className={`p-3.5 rounded-xl text-xs font-medium flex items-start space-x-2.5 transition animate-in fade-in duration-200 ${
+                  testResult.ok
+                    ? "bg-emerald-50/90 text-emerald-900 border border-emerald-200"
+                    : "bg-rose-50/90 text-rose-900 border border-rose-200"
+                }`}
+              >
+                {testResult.ok ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 mt-0.5" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
                 )}
+                <div className="space-y-0.5">
+                  <span className="font-semibold block">{testResult.ok ? "Success!" : "Connection Failed"}</span>
+                  <span className="text-slate-600 leading-relaxed">{testResult.message}</span>
+                </div>
               </div>
-              <div className="relative">
+            )}
+
+            {/* Credentials Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Project / Site Name */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Website / Project Name
+                </label>
                 <Input
-                  type={showWpPassword ? "text" : "password"}
-                  name="wp_remote_site_app_password_field"
-                  value={wpAppPassword}
-                  onChange={(e) => setWpAppPassword(e.target.value)}
-                  placeholder={hasWpPassword ? "•••••••••••••••• (Leave blank to keep)" : "Enter Application Password"}
-                  className="pr-10 text-xs font-mono"
-                  autoComplete="new-password"
+                  type="text"
+                  required
+                  value={projectName}
+                  onChange={(e) => setProjectName(e.target.value)}
+                  placeholder="e.g. Tech Radar Blog"
+                  className="text-xs h-9"
+                />
+                <span className="text-[11px] text-slate-400 mt-1 block">
+                  Identifies this project in switcher
+                </span>
+              </div>
+
+              {/* WordPress Site URL */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  WordPress URL
+                </label>
+                <Input
+                  type="url"
+                  name="wp_remote_site_base_url"
+                  value={wpBaseUrl}
+                  onChange={(e) => setWpBaseUrl(e.target.value)}
+                  onBlur={() => {
+                    if (wpBaseUrl.trim()) {
+                      setWpBaseUrl(cleanSiteUrl(wpBaseUrl));
+                    }
+                  }}
+                  placeholder="https://yourblog.com"
+                  required
+                  autoComplete="off"
+                  className="text-xs h-9"
+                />
+                <span className="text-[11px] text-slate-400 mt-1 block">
+                  Root URL of your WordPress installation
+                </span>
+              </div>
+
+              {/* WP Admin/Author Username */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  WordPress Username
+                </label>
+                <Input
+                  type="text"
+                  name="wp_remote_site_username_field"
+                  value={wpApiUser}
+                  onChange={(e) => setWpApiUser(e.target.value)}
+                  placeholder="admin"
+                  required
+                  autoComplete="off"
                   data-lpignore="true"
                   data-1p-ignore="true"
-                  data-form-type="other"
+                  className="text-xs h-9"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowWpPassword((prev) => !prev)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition p-1"
-                  title={showWpPassword ? "Hide password" : "View password"}
-                >
-                  {showWpPassword ? (
-                    <EyeOff className="w-4 h-4 text-slate-500" />
-                  ) : (
-                    <Eye className="w-4 h-4 text-slate-500" />
-                  )}
-                </button>
+                <span className="text-[11px] text-slate-400 mt-1 block">
+                  Author or Admin account on WordPress
+                </span>
               </div>
-              <span className="text-[11px] text-slate-400">
-                WP Admin → Users → Profile → Application Passwords
-              </span>
-            </div>
-          </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-[11px] text-slate-600 space-y-1 mt-2">
-            <div className="font-semibold text-slate-800 flex items-center gap-1.5">
-              <HelpCircle className="w-3.5 h-3.5 text-indigo-500" />
-              <span>How to create and maintain your WordPress Application Password:</span>
+              {/* WordPress Application Password */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-slate-700">Application Password</label>
+                  {hasWpPassword && (
+                    <span className="text-[10px] text-emerald-600 font-semibold inline-flex items-center gap-0.5">
+                      <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                      Saved
+                    </span>
+                  )}
+                </div>
+                <div className="relative">
+                  <Input
+                    type={showWpPassword ? "text" : "password"}
+                    name="wp_remote_site_app_password_field"
+                    value={wpAppPassword}
+                    onChange={(e) => setWpAppPassword(e.target.value)}
+                    placeholder={hasWpPassword ? "•••••••••••••••• (Leave blank to keep)" : "xxxx xxxx xxxx xxxx"}
+                    className="pr-9 text-xs font-mono h-9"
+                    autoComplete="new-password"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    data-form-type="other"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowWpPassword((prev) => !prev)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition p-1"
+                    title={showWpPassword ? "Hide password" : "View password"}
+                  >
+                    {showWpPassword ? (
+                      <EyeOff className="w-3.5 h-3.5 text-slate-500" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5 text-slate-500" />
+                    )}
+                  </button>
+                </div>
+                <span className="text-[11px] text-slate-400 mt-1 block">
+                  From WP Admin → Users → Profile
+                </span>
+              </div>
             </div>
-            <div className="space-y-0.5 text-slate-600">
-              <p>• In WordPress Admin, navigate to <strong>Users &gt; Profile</strong>, scroll down to <strong>Application Passwords</strong>, type a name like <code className="bg-white px-1 py-0.5 rounded border border-slate-200">AutoPoster</code>, and click <strong>Add New Application Password</strong>.</p>
-              <p>• Copy the generated code and paste it above (spaces are accepted automatically).</p>
-              <p className="text-amber-800 font-medium pt-0.5">
-                💡 <strong>Why does an Application Password stop working?</strong> WordPress instantly revokes and deletes all existing application passwords if your main user account password is changed/reset or if &quot;Log out of all other sessions&quot; is clicked in WordPress. Also, security plugins (like Wordfence) can temporarily block rapid API calls. If you receive a 401 error, generate a fresh password in WordPress and save it here.
-              </p>
+
+            {/* Collapsible Helper: How to generate Application Password */}
+            <div className="border border-slate-200/70 rounded-xl overflow-hidden bg-slate-50/60">
+              <button
+                type="button"
+                onClick={() => setShowWpGuide((prev) => !prev)}
+                className="w-full px-4 py-2.5 flex items-center justify-between text-left text-xs font-semibold text-slate-700 hover:bg-slate-100/60 transition"
+              >
+                <div className="flex items-center space-x-2">
+                  <KeyRound className="w-4 h-4 text-indigo-600" />
+                  <span>How to generate your WordPress Application Password in 30 seconds</span>
+                </div>
+                <div className="flex items-center space-x-1 text-slate-400">
+                  <span className="text-[11px]">{showWpGuide ? "Hide instructions" : "Show instructions"}</span>
+                  {showWpGuide ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                </div>
+              </button>
+
+              {showWpGuide && (
+                <div className="px-4 pb-4 pt-1 text-xs text-slate-600 space-y-2.5 border-t border-slate-200/60 bg-white">
+                  <ol className="list-decimal list-inside space-y-1.5 text-slate-600 pt-1">
+                    <li>
+                      In your WordPress Admin, go to <span className="font-semibold text-slate-900">Users → Profile</span> (or Edit User).
+                    </li>
+                    <li>
+                      Scroll down to the <span className="font-semibold text-slate-900">Application Passwords</span> section.
+                    </li>
+                    <li>
+                      Enter <code className="bg-slate-100 px-1.5 py-0.5 rounded text-indigo-700 font-mono text-[11px]">WPAutoPoster</code> as the application name and click <span className="font-semibold text-slate-900">Add New Application Password</span>.
+                    </li>
+                    <li>
+                      Copy the generated 16-character code (e.g. <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-[11px]">abcd 1234 efgh 5678</code>) and paste it into the field above.
+                    </li>
+                  </ol>
+                  <div className="p-2.5 bg-amber-50/80 border border-amber-200/70 rounded-lg text-[11px] text-amber-900 flex items-start gap-2">
+                    <span className="text-amber-600 font-bold shrink-0">💡 Note:</span>
+                    <span>
+                      Application Passwords never expose your main WordPress account password. If you ever reset your WordPress account password or click &quot;Log out of all other sessions&quot;, WordPress will revoke application passwords, and you will just need to generate a fresh one.
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
 
-        {/* AI Provider & Automation Rules Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* AI Provider */}
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-            <div className="flex items-center space-x-2 text-slate-800 font-bold border-b border-slate-100 pb-3">
-              <Cpu className="w-5 h-5 text-indigo-600" />
-              <span>AI Provider & Model</span>
-            </div>
-
-            <div className="space-y-3">
-              <label className="block text-xs font-semibold text-slate-600">Select AI Engine</label>
-              <div className="grid grid-cols-2 gap-2">
-                <label
-                  className={`flex items-center space-x-2 p-3 border rounded-lg cursor-pointer transition ${
-                    aiProvider === "gemini"
-                      ? "border-indigo-600 bg-indigo-50/40"
-                      : "border-slate-200 hover:bg-slate-50"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="ai-provider"
-                    value="gemini"
-                    checked={aiProvider === "gemini"}
-                    onChange={() => setAiProvider("gemini")}
-                    className="text-indigo-600"
-                  />
-                  <div>
-                    <span className="text-xs font-semibold block">Google Gemini</span>
-                    <span className="text-[10px] text-slate-500">Fast, Grounded & Accurate</span>
-                  </div>
-                </label>
-
-                <label
-                  className={`flex items-center space-x-2 p-3 border rounded-lg cursor-pointer transition ${
-                    aiProvider === "openai"
-                      ? "border-indigo-600 bg-indigo-50/40"
-                      : "border-slate-200 hover:bg-slate-50"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="ai-provider"
-                    value="openai"
-                    checked={aiProvider === "openai"}
-                    onChange={() => setAiProvider("openai")}
-                    className="text-indigo-600"
-                  />
-                  <div>
-                    <span className="text-xs font-semibold block">OpenAI GPT-4o</span>
-                    <span className="text-[10px] text-slate-500">Premium Creative Output</span>
-                  </div>
-                </label>
+        {/* ── CARD 2: Daily Autopilot & Publishing Schedule ────────── */}
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+          {/* Card Header with Master Switch */}
+          <div className="p-5 sm:p-6 bg-gradient-to-r from-slate-50 via-white to-indigo-50/30 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/20 shrink-0">
+                <Clock className="w-5 h-5" />
               </div>
-
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Custom AI API Key (Optional)
-                </label>
-                <Input
-                  type="password"
-                  value={aiApiKey}
-                  onChange={(e) => setAiApiKey(e.target.value)}
-                  placeholder="Leave empty to use Platform AI credits"
-                />
-                <span className="text-[11px] text-slate-400">
-                  Optional. Provide your own key to bypass monthly platform token limits.
-                </span>
+                <h3 className="text-base font-bold text-slate-900 flex items-center space-x-2">
+                  <span>Automated Daily Publishing Schedule</span>
+                  {isAutomationEnabled && (
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                      Active
+                    </span>
+                  )}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Publish articles automatically from your planned keyword queue throughout the day.
+                </p>
               </div>
             </div>
-          </div>
 
-          {/* Daily Automation & Scheduler */}
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center space-x-2 text-slate-800 font-bold">
-                <Clock className="w-5 h-5 text-indigo-600" />
-                <span>Daily Scheduled Posting</span>
-              </div>
-
-              {/* Automation Toggle Switch */}
+            {/* Master Toggle Switch */}
+            <div className="flex items-center space-x-3 self-start sm:self-auto bg-white sm:bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs">
+              <span className="text-xs font-semibold text-slate-700">
+                {isAutomationEnabled ? "Daily Autopilot is ON" : "Daily Autopilot is OFF"}
+              </span>
               <label className="relative inline-flex items-center cursor-pointer">
                 <input
                   type="checkbox"
@@ -574,139 +660,161 @@ export function SettingsTab() {
                   onChange={(e) => setIsAutomationEnabled(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
-                <span className="ml-2 text-xs font-semibold text-slate-700">
-                  {isAutomationEnabled ? "Enabled" : "Disabled"}
-                </span>
+                <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
               </label>
             </div>
+          </div>
 
-            <div className="space-y-4">
-              {/* Daily Autopilot Banner */}
-              <div
-                className={`p-3 rounded-lg border text-xs flex items-center justify-between ${
-                  isAutomationEnabled
-                    ? "bg-emerald-50/70 border-emerald-200 text-emerald-900"
-                    : "bg-slate-50 border-slate-200 text-slate-600"
-                }`}
-              >
-                <div>
-                  <div className="font-semibold flex items-center space-x-1.5">
-                    <span>{isAutomationEnabled ? "Daily Autopilot is ON" : "Daily Autopilot is currently OFF"}</span>
-                    {isAutomationEnabled && (
-                      <span className="text-[10px] bg-emerald-600 text-white font-bold px-1.5 py-0.2 rounded-full">
-                        ACTIVE
-                      </span>
-                    )}
+          <div className="p-5 sm:p-6 space-y-6">
+            {/* Publishing Posture: 2 Clickable Cards */}
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                Publishing Mode
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Auto Publish */}
+                <div
+                  onClick={() => setPublishPosture("auto_publish")}
+                  className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex items-start space-x-3 ${
+                    publishPosture === "auto_publish"
+                      ? "border-emerald-500 bg-emerald-50/40 shadow-xs"
+                      : "border-slate-200 hover:border-slate-300 bg-white"
+                  }`}
+                >
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                      publishPosture === "auto_publish"
+                        ? "bg-emerald-600 text-white"
+                        : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    <Send className="w-4 h-4" />
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    {isAutomationEnabled
-                      ? `${distributedSchedule.description} in ${cronTz}.`
-                      : "Turn on to automatically publish from your planned keyword queue every day."}
+                  <div className="space-y-0.5">
+                    <div className="flex items-center space-x-2">
+                      <span className="text-xs font-bold text-slate-900">Auto-Publish Live</span>
+                      <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">
+                        Recommended
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Articles immediately go live on your WordPress blog on schedule without requiring manual approval.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Drafts Only */}
+                <div
+                  onClick={() => setPublishPosture("always_draft")}
+                  className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex items-start space-x-3 ${
+                    publishPosture === "always_draft"
+                      ? "border-indigo-500 bg-indigo-50/40 shadow-xs"
+                      : "border-slate-200 hover:border-slate-300 bg-white"
+                  }`}
+                >
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                      publishPosture === "always_draft"
+                        ? "bg-indigo-600 text-white"
+                        : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    <FileText className="w-4 h-4" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-bold text-slate-900 block">Create Drafts Only</span>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Articles are saved as WordPress Drafts so you can preview, edit, and hit publish manually.
+                    </p>
                   </div>
                 </div>
               </div>
+            </div>
 
-              {/* Scheduled Time & Daily Quota */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Daily Start Time
-                  </label>
-                  <Input
-                    type="time"
-                    value={scheduledTime}
-                    onChange={(e) => setScheduledTime(e.target.value)}
-                    className="font-medium"
-                  />
-                  <div className="flex flex-wrap gap-1 mt-1.5">
-                    {["06:00", "09:00", "12:00", "18:00"].map((t) => (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => setScheduledTime(t)}
-                        className={`text-[10px] px-1.5 py-0.5 rounded border transition ${
-                          scheduledTime === t
-                            ? "bg-indigo-50 border-indigo-400 text-indigo-700 font-bold"
-                            : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                        }`}
-                      >
-                        {t === "09:00" ? "09:00 AM (Recommended)" : formatHour12(t)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Daily Posts Count
-                  </label>
+            {/* Schedule Configuration Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+              {/* Daily Articles Count */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Daily Articles to Publish
+                </label>
+                <div className="flex items-center space-x-2">
                   <Input
                     type="number"
                     min={1}
                     max={12}
                     value={dailyQuota}
                     onChange={(e) => setDailyQuota(Math.max(1, Math.min(12, parseInt(e.target.value) || 1)))}
+                    className="w-20 font-bold text-center h-9"
                   />
-                  <span className="text-[11px] text-slate-400">
-                    Articles to publish per day (evenly spaced)
-                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {[1, 2, 3, 5, 8].map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => setDailyQuota(q)}
+                        className={`text-xs px-2 py-1 rounded-md border font-semibold transition ${
+                          dailyQuota === q
+                            ? "bg-indigo-600 text-white border-indigo-600 shadow-2xs"
+                            : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
                 </div>
+                <span className="text-[11px] text-slate-400 mt-1 block">
+                  Evenly distributed every 24h
+                </span>
               </div>
 
-              {/* Distributed Slots Preview Box */}
-              <div className="bg-indigo-50/50 border border-indigo-100 p-3 rounded-lg text-xs space-y-2">
-                <div className="flex items-center justify-between text-indigo-950 font-semibold">
-                  <div className="flex items-center space-x-1.5">
-                    <Layers className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>Hourly Distribution ({dailyQuota} {dailyQuota === 1 ? "post" : "posts"} / day)</span>
-                  </div>
-                  {dailyQuota > 1 && (
-                    <span className="text-[11px] text-indigo-600 font-bold">
-                      Every ~{distributedSchedule.intervalHours} hours
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {distributedSchedule.slotsFormatted.map((slot, idx) => (
-                    <span
-                      key={slot}
-                      className="inline-flex items-center space-x-1 bg-white text-indigo-800 border border-indigo-200 px-2 py-1 rounded-md text-[11px] font-semibold shadow-xs"
+              {/* Preferred Daily Start Time */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Starting Time (First Post)
+                </label>
+                <Input
+                  type="time"
+                  value={scheduledTime}
+                  onChange={(e) => setScheduledTime(e.target.value)}
+                  className="font-semibold text-xs h-9"
+                />
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {["06:00", "09:00", "12:00", "18:00"].map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setScheduledTime(t)}
+                      className={`text-[10px] px-1.5 py-0.5 rounded border transition ${
+                        scheduledTime === t
+                          ? "bg-indigo-50 border-indigo-400 text-indigo-700 font-bold"
+                          : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                      }`}
                     >
-                      <Clock className="w-3 h-3 text-indigo-500" />
-                      <span>{formatHour12(slot)}</span>
-                      {dailyQuota > 1 && (
-                        <span className="text-[10px] text-slate-400 font-normal">
-                          (Post {idx + 1})
-                        </span>
-                      )}
-                    </span>
+                      {formatHour12(t)}
+                    </button>
                   ))}
                 </div>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  {dailyQuota === 1
-                    ? "Posts 1 article daily at your preferred start time."
-                    : `Your ${dailyQuota} daily posts will be published 1 by 1 at these exact times, perfectly distributed across the day.`}
-                </p>
               </div>
 
               {/* Timezone Selector */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-slate-700">Publishing Timezone</label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-slate-700">Timezone</label>
                   <button
                     type="button"
                     onClick={handleDetectDeviceTimezone}
-                    className="text-[11px] text-indigo-600 hover:text-indigo-800 font-medium underline"
+                    className="text-[11px] text-indigo-600 hover:text-indigo-800 font-medium inline-flex items-center gap-0.5"
                   >
-                    Detect My Timezone
+                    <Laptop className="w-3 h-3" />
+                    <span>Auto-detect</span>
                   </button>
                 </div>
                 <select
                   value={cronTz}
                   onChange={(e) => setCronTz(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-input rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full px-3 py-2 text-xs border border-input rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring h-9"
                 >
                   {POPULAR_TIMEZONES.map((tz) => (
                     <option key={tz.value} value={tz.value}>
@@ -717,105 +825,332 @@ export function SettingsTab() {
                     <option value={cronTz}>{cronTz} (Custom)</option>
                   )}
                 </select>
+                <span className="text-[11px] text-slate-400 mt-1 block truncate">
+                  Current: {cronTz}
+                </span>
               </div>
-
-              {/* Publishing Posture */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Publishing Posture
-                </label>
-                <select
-                  value={publishPosture}
-                  onChange={(e) => setPublishPosture(e.target.value as any)}
-                  className="w-full px-3 py-2 text-xs border border-input rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-                >
-                  <option value="auto_publish">Auto Publish (Live on WordPress directly)</option>
-                  <option value="always_draft">Create Drafts Only (Manual review before live)</option>
-                </select>
-              </div>
-
-              {/* Next & Last Run Info */}
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg grid grid-cols-2 gap-2 text-xs">
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Last Automated Run</span>
-                  <span className="font-semibold text-slate-700">
-                    {formatDisplayDate(lastRunAt, cronTz)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Next Scheduled Run</span>
-                  <span className="font-semibold text-indigo-700">
-                    {isAutomationEnabled ? formatDisplayDate(nextRunAt, cronTz) : "Paused"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Strict On-Time Execution Reassurance */}
-              <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200/80 text-[11px] text-emerald-800 space-y-1">
-                <div className="font-semibold flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Strict On-Time Scheduled Execution Active</span>
-                </div>
-                <p className="text-emerald-700 leading-relaxed">
-                  Automation strictly executes only when your scheduled time arrives. Saving settings or changing schedules will never trigger unexpected immediate posts.
-                </p>
-              </div>
-
-              {/* Run Scheduled Batch Now (Manual Verification) */}
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-semibold text-slate-700 block">
-                    Verify Next Scheduled Post Now
-                  </span>
-                  <span className="text-[11px] text-slate-400">
-                    Publishes the next keyword immediately to verify your settings & prompts
-                  </span>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={runningBatch}
-                  onClick={handleRunScheduledBatchNow}
-                  className="border-indigo-200 text-indigo-700 hover:bg-indigo-50 flex items-center space-x-1 shrink-0 ml-3"
-                >
-                  <Play className={`w-3.5 h-3.5 ${runningBatch ? "animate-spin" : ""}`} />
-                  <span>{runningBatch ? "Publishing..." : "Run Post Now"}</span>
-                </Button>
-              </div>
-
-              {batchResult && (
-                <div
-                  className={`p-3 rounded-lg text-xs font-medium flex items-center space-x-2 ${
-                    batchResult.ok
-                      ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                      : "bg-amber-50 text-amber-800 border border-amber-200"
-                  }`}
-                >
-                  {batchResult.ok ? (
-                    <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-                  )}
-                  <span>{batchResult.message}</span>
-                </div>
-              )}
             </div>
+
+            {/* Smart Distribution Visual Timeline */}
+            <div className="bg-indigo-50/50 border border-indigo-100/90 rounded-xl p-4 text-xs space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center space-x-2 text-indigo-950 font-bold text-xs">
+                  <Calendar className="w-4 h-4 text-indigo-600" />
+                  <span>
+                    Publishing Schedule Overview ({dailyQuota} {dailyQuota === 1 ? "article" : "articles"} / day)
+                  </span>
+                </div>
+                {dailyQuota > 1 && (
+                  <span className="text-[11px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-full border border-indigo-200/80 shadow-2xs">
+                    Spaced every ~{distributedSchedule.intervalHours} hours
+                  </span>
+                )}
+              </div>
+
+              {/* Slots Badges */}
+              <div className="flex flex-wrap gap-2 pt-1">
+                {distributedSchedule.slotsFormatted.map((slot, idx) => (
+                  <div
+                    key={slot}
+                    className="inline-flex items-center space-x-1.5 bg-white text-indigo-950 border border-indigo-200/90 px-2.5 py-1.5 rounded-lg text-xs font-semibold shadow-xs"
+                  >
+                    <Clock className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>{formatHour12(slot)}</span>
+                    <span className="text-[10px] text-slate-400 font-normal">
+                      (Post #{idx + 1})
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                {dailyQuota === 1
+                  ? `An article will be generated and published every single day at ${formatHour12(scheduledTime)} ${cronTz}.`
+                  : `Your ${dailyQuota} articles will automatically publish 1 by 1 across the day at these exact intervals in ${cronTz}.`}
+              </p>
+            </div>
+
+            {/* Execution Status & Next Run Box */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs">
+              <div>
+                <span className="text-slate-400 block text-[11px] font-medium">Last Automated Execution</span>
+                <span className="font-semibold text-slate-800 text-xs">
+                  {formatDisplayDate(lastRunAt, cronTz)}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block text-[11px] font-medium">Next Scheduled Execution</span>
+                <span className="font-semibold text-indigo-700 text-xs flex items-center space-x-1.5">
+                  {isAutomationEnabled ? (
+                    <>
+                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-ping" />
+                      <span>{formatDisplayDate(nextRunAt, cronTz)}</span>
+                    </>
+                  ) : (
+                    <span className="text-slate-400 font-medium">Paused (Enable toggle above to start)</span>
+                  )}
+                </span>
+              </div>
+            </div>
+
+            {/* Test Action: Run Next Scheduled Post Now */}
+            <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span className="text-xs font-bold text-slate-800 block">
+                  Verify &amp; Test Automation Now
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  Takes the next keyword from your queue and publishes it right away to confirm formatting and connection.
+                </span>
+              </div>
+
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={runningBatch || !isWpConfigured}
+                onClick={handleRunScheduledBatchNow}
+                className="border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-semibold text-xs flex items-center space-x-1.5 shrink-0 self-start sm:self-auto"
+              >
+                <Play className={`w-3.5 h-3.5 ${runningBatch ? "animate-spin text-indigo-600" : "text-indigo-500"}`} />
+                <span>{runningBatch ? "Publishing Now..." : "Publish 1 Article Now"}</span>
+              </Button>
+            </div>
+
+            {batchResult && (
+              <div
+                className={`p-3.5 rounded-xl text-xs font-medium flex items-start space-x-2.5 transition animate-in fade-in duration-200 ${
+                  batchResult.ok
+                    ? "bg-emerald-50/90 text-emerald-900 border border-emerald-200"
+                    : "bg-amber-50/90 text-amber-900 border border-amber-200"
+                }`}
+              >
+                {batchResult.ok ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 mt-0.5" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+                )}
+                <div className="space-y-0.5">
+                  <span className="font-semibold block">{batchResult.ok ? "Published Successfully!" : "Notice"}</span>
+                  <span className="text-slate-600 leading-relaxed">{batchResult.message}</span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Save Bar */}
-        <div className="flex items-center justify-between pt-2">
-          <div className="text-xs text-slate-500">
-            Make sure your WordPress Application Password has permissions to publish posts.
+        {/* ── CARD 3 (Collapsible & Low Priority): Custom AI API Key ─ */}
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowAdvancedAi((prev) => !prev)}
+            className="w-full p-4 sm:p-5 flex items-center justify-between text-left hover:bg-slate-50/70 transition"
+          >
+            <div className="flex items-center space-x-3">
+              <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                <Cpu className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="flex items-center space-x-2">
+                  <h4 className="text-sm font-bold text-slate-800">
+                    Advanced: Custom AI API Key &amp; Provider
+                  </h4>
+                  <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                    Optional
+                  </span>
+                </div>
+                <p className="text-xs text-slate-400">
+                  {showAdvancedAi
+                    ? "Click to collapse"
+                    : "Not needed for most users — Platform AI credits are included with your subscription."}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center space-x-1 text-slate-400">
+              <span className="text-xs hidden sm:inline">{showAdvancedAi ? "Hide" : "Expand"}</span>
+              {showAdvancedAi ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </div>
+          </button>
+
+          {showAdvancedAi && (
+            <div className="p-5 sm:p-6 border-t border-slate-100 space-y-4 bg-slate-50/30">
+              {/* Informational Callout */}
+              <div className="p-3 bg-indigo-50/60 border border-indigo-100 rounded-xl text-xs text-indigo-950 flex items-start gap-2.5">
+                <Sparkles className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  <strong>Built-in AI is already active!</strong> Your plan includes full access to our managed AI generation cluster. You only need to provide an API key here if you want to bypass platform limits using your own OpenAI or Google Gemini billing.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                {/* AI Provider Radios */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-2">
+                    AI Engine
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label
+                      className={`flex items-center space-x-2.5 p-3 rounded-xl border-2 cursor-pointer transition ${
+                        aiProvider === "gemini"
+                          ? "border-indigo-600 bg-indigo-50/30"
+                          : "border-slate-200 hover:border-slate-300 bg-white"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="ai-provider"
+                        value="gemini"
+                        checked={aiProvider === "gemini"}
+                        onChange={() => setAiProvider("gemini")}
+                        className="text-indigo-600"
+                      />
+                      <div>
+                        <span className="text-xs font-bold text-slate-900 block">Google Gemini</span>
+                        <span className="text-[10px] text-slate-500">Fast &amp; SEO Grounded</span>
+                      </div>
+                    </label>
+
+                    <label
+                      className={`flex items-center space-x-2.5 p-3 rounded-xl border-2 cursor-pointer transition ${
+                        aiProvider === "openai"
+                          ? "border-indigo-600 bg-indigo-50/30"
+                          : "border-slate-200 hover:border-slate-300 bg-white"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="ai-provider"
+                        value="openai"
+                        checked={aiProvider === "openai"}
+                        onChange={() => setAiProvider("openai")}
+                        className="text-indigo-600"
+                      />
+                      <div>
+                        <span className="text-xs font-bold text-slate-900 block">OpenAI GPT-4o</span>
+                        <span className="text-[10px] text-slate-500">Creative Output</span>
+                      </div>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Custom API Key Input */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-2">
+                    Custom API Key (Optional)
+                  </label>
+                  <div className="relative">
+                    <Input
+                      type={showAiApiKey ? "text" : "password"}
+                      value={aiApiKey}
+                      onChange={(e) => setAiApiKey(e.target.value)}
+                      placeholder="Leave blank to use Platform AI credits"
+                      className="pr-9 text-xs font-mono h-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAiApiKey((prev) => !prev)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                      title={showAiApiKey ? "Hide key" : "Show key"}
+                    >
+                      {showAiApiKey ? (
+                        <EyeOff className="w-3.5 h-3.5 text-slate-500" />
+                      ) : (
+                        <Eye className="w-3.5 h-3.5 text-slate-500" />
+                      )}
+                    </button>
+                  </div>
+                  <span className="text-[11px] text-slate-400 mt-1 block">
+                    {aiProvider === "gemini" ? "Google AI Studio API key" : "OpenAI Platform API key"}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ── CARD 4: Project Management / Danger Zone ─────────────── */}
+        {projects.length > 1 && (
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span className="text-xs font-bold text-slate-800 block">Multi-Project Management</span>
+              <span className="text-[11px] text-slate-500">
+                You are currently configuring <span className="font-semibold text-slate-700">{activeProject?.name}</span>.
+              </span>
+            </div>
+
+            <div className="flex items-center space-x-2">
+              {!activeProject?.is_default && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={async () => {
+                    if (activeProject) {
+                      await setDefaultProject(activeProject.id);
+                      showToast(`"${activeProject.name}" set as your default project`, "success");
+                    }
+                  }}
+                  className="text-xs text-slate-700 border-slate-200 hover:bg-slate-50"
+                >
+                  Set as Default Project
+                </Button>
+              )}
+
+              {activeProject && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={async () => {
+                    if (
+                      confirm(
+                        `Are you sure you want to delete project "${activeProject.name}"? All keywords and prompt customizations for this site will be permanently removed.`
+                      )
+                    ) {
+                      try {
+                        await deleteProject(activeProject.id);
+                        showToast(`Project deleted successfully`, "success");
+                      } catch (err: any) {
+                        showToast(err.message, "error");
+                      }
+                    }
+                  }}
+                  className="text-xs text-rose-600 border-rose-200 hover:bg-rose-50 flex items-center space-x-1"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Delete Project</span>
+                </Button>
+              )}
+            </div>
           </div>
+        )}
+
+        {/* ── Save Settings Bar ────────────────────────────────────── */}
+        <div className="sticky bottom-4 z-20 bg-white/95 backdrop-blur-md p-4 rounded-2xl border border-slate-200 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center space-x-2 text-xs text-slate-600">
+            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>
+              All settings are safely isolated to <strong>{projectName || activeProject?.name || "current project"}</strong>.
+            </span>
+          </div>
+
           <Button
             type="submit"
             disabled={saving}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white flex items-center space-x-2 px-6"
+            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs sm:text-sm px-6 py-2.5 rounded-xl shadow-md shadow-indigo-600/20 flex items-center justify-center space-x-2 transition"
           >
-            <Check className="w-4 h-4" />
-            <span>{saving ? "Saving Changes..." : "Save Settings & Schedule"}</span>
+            {saving ? (
+              <>
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                <span>Saving Settings...</span>
+              </>
+            ) : (
+              <>
+                <Check className="w-4 h-4" />
+                <span>Save WordPress &amp; Schedule Settings</span>
+              </>
+            )}
           </Button>
         </div>
       </form>

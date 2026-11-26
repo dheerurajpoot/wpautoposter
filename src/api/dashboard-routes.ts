@@ -16,42 +16,129 @@ import { loadPromptRegistry, type PromptStageKey } from '../config/prompt-loader
 import { getNextRunTime, executeUserScheduledBatch, buildDistributedSchedule } from '../services/saas-scheduler';
 import { extractSiteBranding, interpolatePromptWithSite, normalizeSiteUrl } from '../services/site-branding';
 
-async function getUserCustomPromptsMap(userId: string): Promise<Record<string, { system?: string; user?: string }>> {
-    const userPrompts = await tenantStore.getUserPrompts(userId);
-    const settings = await tenantStore.getUserSettings(userId);
-    const config = loadConfig();
-    const branding = extractSiteBranding(settings.wp_base_url || '');
-
-    const promptMap: Record<string, { system?: string; user?: string }> = {};
-    for (const p of userPrompts) {
-        if (p.is_customized && p.system_prompt && p.system_prompt.trim().length > 0) {
-            promptMap[p.stage_key] = {
-                system: interpolatePromptWithSite(p.system_prompt, branding),
-                user: p.user_prompt ? interpolatePromptWithSite(p.user_prompt, branding) : undefined,
-            };
-            if (p.stage_key === 'stage2_research') promptMap['stage2'] = promptMap[p.stage_key];
-            if (p.stage_key === 'stage2') promptMap['stage2_research'] = promptMap[p.stage_key];
-            if (p.stage_key === 'stage3_final_edit') promptMap['stage3_finalEdit'] = promptMap[p.stage_key];
-            if (p.stage_key === 'stage3_finalEdit') promptMap['stage3_final_edit'] = promptMap[p.stage_key];
-        }
-    }
-    return promptMap;
+async function getUserCustomPromptsMap(userId: string, projectId?: string): Promise<Record<string, { system?: string; user?: string }>> {
+    return tenantStore.getUserCustomPromptsMap(userId, projectId);
 }
 
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireAuth);
 
+function getProjectId(req: Request): string | undefined {
+    const header = req.headers['x-project-id'];
+    if (typeof header === 'string' && header.trim()) return header.trim();
+    if (typeof req.query.projectId === 'string' && req.query.projectId.trim()) return req.query.projectId.trim();
+    if (typeof req.query.project_id === 'string' && req.query.project_id.trim()) return req.query.project_id.trim();
+    if (req.body && typeof req.body.projectId === 'string' && req.body.projectId.trim()) return req.body.projectId.trim();
+    if (req.body && typeof req.body.project_id === 'string' && req.body.project_id.trim()) return req.body.project_id.trim();
+    return undefined;
+}
+
+// ── PROJECTS (MULTI-SITE / WORKSPACES) ──────────────────────────────
+
+dashboardRouter.get('/projects', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const projects = await tenantStore.getProjects(user.id);
+        
+        // Enrich projects with keyword stats
+        const enriched = await Promise.all(projects.map(async (p) => {
+            const kwRes = await tenantStore.getKeywords(user.id, { projectId: p.id, limit: 1 });
+            const pubRes = await tenantStore.getKeywords(user.id, { projectId: p.id, status: 'published', limit: 1 });
+            return {
+                ...p,
+                keywords_count: kwRes.total,
+                published_count: pubRes.total,
+            };
+        }));
+
+        res.json({ projects: enriched });
+    } catch (err: any) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+dashboardRouter.post('/projects', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const body: any = { ...req.body };
+        if (typeof body.wp_base_url === 'string') {
+            body.wp_base_url = normalizeSiteUrl(body.wp_base_url);
+        }
+        const rawWpPass = body.wp_app_password ?? body.wp_password ?? body.wp_app_password_encrypted ?? body.password;
+        if (rawWpPass) {
+            body.wp_app_password_encrypted = String(rawWpPass).trim();
+            body.wp_app_password = String(rawWpPass).trim();
+        }
+        const project = await tenantStore.createProject(user.id, body);
+        res.json({
+            ok: true,
+            project: {
+                ...project,
+                wp_app_password: project.wp_app_password_encrypted,
+                has_wp_password: Boolean(project.wp_app_password_encrypted),
+            },
+        });
+    } catch (err: any) {
+        res.status(400).json({ ok: false, error: err.message });
+    }
+});
+
+dashboardRouter.get('/projects/:id', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const project = await tenantStore.getProject(user.id, req.params.id as string);
+        if (!project) {
+            res.status(404).json({ error: 'Project not found' });
+            return;
+        }
+        res.json({ project });
+    } catch (err: any) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+dashboardRouter.put('/projects/:id', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const project = await tenantStore.updateProject(user.id, req.params.id as string, req.body);
+        res.json({ ok: true, project });
+    } catch (err: any) {
+        res.status(400).json({ ok: false, error: err.message });
+    }
+});
+
+dashboardRouter.delete('/projects/:id', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        await tenantStore.deleteProject(user.id, req.params.id as string);
+        res.json({ ok: true });
+    } catch (err: any) {
+        res.status(400).json({ ok: false, error: err.message });
+    }
+});
+
+dashboardRouter.post('/projects/:id/set-default', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        await tenantStore.setDefaultProject(user.id, req.params.id as string);
+        res.json({ ok: true });
+    } catch (err: any) {
+        res.status(400).json({ ok: false, error: err.message });
+    }
+});
+
 // ── OVERVIEW STATS ───────────────────────────────────────────────────
 
 dashboardRouter.get('/overview', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
         const profile = await tenantStore.getProfile(user.id);
-        const settings = await tenantStore.getUserSettings(user.id);
         
-        // Fetch all keywords to compute high-level distribution & funnel metrics
-        const allKeywordsRes = await tenantStore.getKeywords(user.id, { limit: 1000 });
+        // Fetch keywords scoped to this active project
+        const allKeywordsRes = await tenantStore.getKeywords(user.id, { projectId: project.id, limit: 1000 });
         const allItems = allKeywordsRes.items || [];
 
         let publishedCount = 0;
@@ -67,7 +154,7 @@ dashboardRouter.get('/overview', async (req: Request, res: Response) => {
         for (const item of allItems) {
             const status = (item.status || 'planned').toLowerCase();
             if (status === 'published') publishedCount++;
-            else if (status === 'draft') draftedCount++;
+            else if (status === 'draft' || status === 'drafted') draftedCount++;
             else if (status === 'failed') failedCount++;
             else if (status === 'in_progress') inProgressCount++;
             else plannedCount++;
@@ -102,8 +189,8 @@ dashboardRouter.get('/overview', async (req: Request, res: Response) => {
             .sort((a, b) => b.count - a.count)
             .slice(0, 6);
 
-        // Fetch user pipeline runs
-        const recentRuns = await tenantStore.getUserPipelineRuns(user.id, 8);
+        // Fetch user pipeline runs for this project
+        const recentRuns = await tenantStore.getUserPipelineRuns(user.id, 8, project.id);
         const successfulRuns = recentRuns.filter(r => r.status === 'success' || r.status === 'published' || r.status === 'drafted');
         const successRate = recentRuns.length > 0 
             ? Math.round((successfulRuns.length / recentRuns.length) * 100) 
@@ -115,14 +202,14 @@ dashboardRouter.get('/overview', async (req: Request, res: Response) => {
 
         // Next scheduled run calculation
         let nextRunTime = '';
-        if (settings.is_automation_enabled) {
-            nextRunTime = getNextRunTime(settings.cron_schedule || '0 9 * * *', settings.cron_timezone || 'Asia/Kolkata');
+        if (project.is_automation_enabled) {
+            nextRunTime = getNextRunTime(project.cron_schedule || '0 9 * * *', project.cron_timezone || 'Asia/Kolkata');
         }
 
-        // In multi-tenant SaaS, each user's WordPress connection is strictly their own
-        const effectiveUrl = settings.wp_base_url || '';
-        const effectiveUser = settings.wp_api_user || '';
-        const effectivePass = settings.wp_app_password_encrypted || '';
+        // In multi-tenant SaaS, each project has its own WordPress connection
+        const effectiveUrl = project.wp_base_url || '';
+        const effectiveUser = project.wp_api_user || '';
+        const effectivePass = project.wp_app_password_encrypted || '';
         const isWpConfigured = !!(effectiveUrl && effectiveUser && effectivePass);
 
         const monthlyQuota = profile?.monthly_quota ?? (profile?.subscription_tier === 'free' ? 3 : 30);
@@ -131,6 +218,8 @@ dashboardRouter.get('/overview', async (req: Request, res: Response) => {
 
         res.json({
             stats: {
+                projectId: project.id,
+                projectName: project.name,
                 totalKeywords: allKeywordsRes.total,
                 publishedCount,
                 draftedCount,
@@ -154,14 +243,14 @@ dashboardRouter.get('/overview', async (req: Request, res: Response) => {
                     user: effectiveUser,
                 },
                 automationStatus: {
-                    enabled: !!settings.is_automation_enabled,
-                    dailyLimit: settings.daily_quota || 2,
-                    schedule: settings.cron_schedule || '0 9 * * *',
-                    timezone: settings.cron_timezone || 'UTC',
+                    enabled: !!project.is_automation_enabled,
+                    dailyLimit: project.daily_quota || 2,
+                    schedule: project.cron_schedule || '0 9 * * *',
+                    timezone: project.cron_timezone || 'UTC',
                     nextRunTime,
-                    lastRunAt: settings.last_run_at,
-                    publishPosture: settings.publish_posture || 'always_draft',
-                    aiProvider: settings.ai_provider || 'gemini',
+                    lastRunAt: project.last_run_at,
+                    publishPosture: project.publish_posture || 'always_draft',
+                    aiProvider: project.ai_provider || 'gemini',
                 },
             },
         });
@@ -217,6 +306,8 @@ function escapeCsvField(val: unknown): string {
 dashboardRouter.get('/keywords', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
         const status = req.query.status as string;
         const search = req.query.search as string;
         const cluster = req.query.cluster as string;
@@ -225,6 +316,7 @@ dashboardRouter.get('/keywords', async (req: Request, res: Response) => {
         const offset = req.query.offset ? parseInt(req.query.offset as string) : 0;
 
         const result = await tenantStore.getKeywords(user.id, {
+            projectId: project.id,
             status,
             search,
             cluster,
@@ -233,8 +325,8 @@ dashboardRouter.get('/keywords', async (req: Request, res: Response) => {
             offset,
         });
 
-        // Fetch recent pipeline runs to attach exact execution timestamp for published/failed/drafted items
-        const recentRuns = await tenantStore.getUserPipelineRuns(user.id, 500).catch(() => []);
+        // Fetch recent pipeline runs for this project
+        const recentRuns = await tenantStore.getUserPipelineRuns(user.id, 500, project.id).catch(() => []);
         const latestRunMap: Record<string, string> = {};
         const latestRunByTextMap: Record<string, string> = {};
         for (const run of recentRuns) {
@@ -305,6 +397,7 @@ dashboardRouter.get('/keywords', async (req: Request, res: Response) => {
             items: sortedItems,
             total: result.total,
             keywords: sortedItems, // backward compatibility
+            projectId: project.id,
         });
     } catch (err: any) {
         res.status(500).json({ error: err.message });
@@ -314,6 +407,8 @@ dashboardRouter.get('/keywords', async (req: Request, res: Response) => {
 dashboardRouter.post('/keywords', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
         const {
             keyword,
             row_order,
@@ -342,6 +437,7 @@ dashboardRouter.post('/keywords', async (req: Request, res: Response) => {
         }
 
         const created = await tenantStore.addKeyword(user.id, {
+            projectId: project.id,
             keyword: keyword.trim(),
             row_order: row_order !== undefined && row_order !== null ? Number(row_order) : 1,
             content_type: content_type || 'BlogPost',
@@ -363,7 +459,7 @@ dashboardRouter.post('/keywords', async (req: Request, res: Response) => {
             pass_risk: pass_risk || null,
             status: 'planned',
         });
-        res.json({ keyword: created });
+        res.json({ keyword: created, projectId: project.id });
     } catch (err: any) {
         res.status(500).json({ error: err.message });
     }
@@ -523,8 +619,10 @@ dashboardRouter.post('/keywords/import-csv', async (req: Request, res: Response)
             }
         }
 
-        const insertedCount = await tenantStore.bulkAddKeywords(user.id, itemsToInsert);
-        res.json({ ok: true, inserted: insertedCount, insertedCount });
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
+        const insertedCount = await tenantStore.bulkAddKeywords(user.id, itemsToInsert, project.id);
+        res.json({ ok: true, inserted: insertedCount, insertedCount, projectId: project.id });
     } catch (err: any) {
         res.status(500).json({ error: err.message });
     }
@@ -533,7 +631,9 @@ dashboardRouter.post('/keywords/import-csv', async (req: Request, res: Response)
 dashboardRouter.get('/keywords/export-csv', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
-        const result = await tenantStore.getKeywords(user.id, { limit: 10000 });
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
+        const result = await tenantStore.getKeywords(user.id, { projectId: project.id, limit: 10000 });
 
         // Identical 19-column schema as data/keyword.csv + status/wp info
         const headers = [
@@ -606,17 +706,17 @@ dashboardRouter.post('/keywords/:id/run', async (req: Request, res: Response) =>
             return;
         }
 
-        const settings = await tenantStore.getUserSettings(user.id);
+        const project = await tenantStore.getEffectiveProject(user.id, target.project_id || getProjectId(req));
         const config = loadConfig();
 
-        const effectiveWpBase = normalizeSiteUrl(settings.wp_base_url);
-        const effectiveWpUser = settings.wp_api_user;
-        const effectiveWpPass = settings.wp_app_password_encrypted;
+        const effectiveWpBase = normalizeSiteUrl(project.wp_base_url);
+        const effectiveWpUser = project.wp_api_user;
+        const effectiveWpPass = project.wp_app_password_encrypted;
 
         if (!effectiveWpBase || !effectiveWpUser || !effectiveWpPass) {
             res.status(400).json({
                 ok: false,
-                error: 'WordPress settings are not configured. Please enter your WordPress site URL, username, and Application Password in Settings.',
+                error: `WordPress settings not configured for project "${project.name}". Please enter your WordPress site URL, username, and Application Password in Settings.`,
             });
             return;
         }
@@ -625,12 +725,14 @@ dashboardRouter.post('/keywords/:id/run', async (req: Request, res: Response) =>
             wpBaseUrl: effectiveWpBase,
             wpApiUser: effectiveWpUser,
             wpApplicationPassword: effectiveWpPass,
-            publishPosture: (settings.publish_posture as any) || config.publishPosture || 'auto_publish',
+            publishPosture: (project.publish_posture as any) || config.publishPosture || 'auto_publish',
         };
 
-        if (settings.ai_api_key_encrypted) {
-            configOverride.aiApiKey = settings.ai_api_key_encrypted;
-            configOverride.aiProvider = settings.ai_provider || config.aiProvider;
+        const aiKey = project.ai_api_key_encrypted;
+        const aiProv = project.ai_provider || config.aiProvider;
+        if (aiKey) {
+            configOverride.aiApiKey = aiKey;
+            configOverride.aiProvider = aiProv;
         }
 
         // Fast pre-flight check to verify WordPress credentials before burning AI tokens or failing the keyword
@@ -657,7 +759,7 @@ dashboardRouter.post('/keywords/:id/run', async (req: Request, res: Response) =>
         });
 
         const start = Date.now();
-        const customPrompts = await getUserCustomPromptsMap(user.id);
+        const customPrompts = await tenantStore.getUserCustomPromptsMap(user.id, project.id);
         const runRes = await runKeywordJob({
             keyword: target.keyword,
             contentType: target.content_type,
@@ -682,6 +784,7 @@ dashboardRouter.post('/keywords/:id/run', async (req: Request, res: Response) =>
             });
             await tenantStore.recordPipelineRun({
                 userId: user.id,
+                projectId: project.id,
                 keywordId: target.id,
                 keywordText: target.keyword,
                 status: 'failed',
@@ -702,6 +805,7 @@ dashboardRouter.post('/keywords/:id/run', async (req: Request, res: Response) =>
 
         await tenantStore.recordPipelineRun({
             userId: user.id,
+            projectId: project.id,
             keywordId: target.id,
             keywordText: target.keyword,
             status: 'success',
@@ -785,10 +889,10 @@ const STAGE_DEFS = [
 dashboardRouter.get('/prompts', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
-        const storedPrompts = await tenantStore.getUserPrompts(user.id);
-        const settings = await tenantStore.getUserSettings(user.id);
-        const config = loadConfig();
-        const branding = extractSiteBranding(settings.wp_base_url || '');
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
+        const storedPrompts = await tenantStore.getUserPrompts(user.id, project.id);
+        const branding = extractSiteBranding(project.wp_base_url || '');
         const registry = loadPromptRegistry();
 
         const prompts = STAGE_DEFS.map((s) => {
@@ -809,6 +913,7 @@ dashboardRouter.get('/prompts', async (req: Request, res: Response) => {
             return {
                 id: found?.id || s.key,
                 user_id: user.id,
+                project_id: project.id,
                 stage_key: s.key,
                 system_prompt: systemPrompt,
                 user_prompt: userPrompt,
@@ -818,7 +923,7 @@ dashboardRouter.get('/prompts', async (req: Request, res: Response) => {
             };
         });
 
-        res.json({ prompts, branding });
+        res.json({ prompts, branding, projectId: project.id, projectName: project.name });
     } catch (err: any) {
         res.status(500).json({ error: err.message });
     }
@@ -827,17 +932,19 @@ dashboardRouter.get('/prompts', async (req: Request, res: Response) => {
 dashboardRouter.post('/prompts', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
         const { stage_key, system_prompt, user_prompt } = req.body;
         if (!stage_key) {
             res.status(400).json({ error: 'stage_key is required' });
             return;
         }
-        await tenantStore.updateUserPrompt(user.id, stage_key, system_prompt, user_prompt);
+        await tenantStore.updateUserPrompt(user.id, stage_key, system_prompt, user_prompt, project.id);
         // Also update alias key if any
-        if (stage_key === 'stage2_research') await tenantStore.updateUserPrompt(user.id, 'stage2', system_prompt, user_prompt);
-        if (stage_key === 'stage3_final_edit') await tenantStore.updateUserPrompt(user.id, 'stage3_finalEdit', system_prompt, user_prompt);
+        if (stage_key === 'stage2_research') await tenantStore.updateUserPrompt(user.id, 'stage2', system_prompt, user_prompt, project.id);
+        if (stage_key === 'stage3_final_edit') await tenantStore.updateUserPrompt(user.id, 'stage3_finalEdit', system_prompt, user_prompt, project.id);
 
-        res.json({ ok: true });
+        res.json({ ok: true, projectId: project.id });
     } catch (err: any) {
         res.status(500).json({ error: err.message });
     }
@@ -846,6 +953,8 @@ dashboardRouter.post('/prompts', async (req: Request, res: Response) => {
 dashboardRouter.post('/prompts/reset', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
         const { stage_key } = req.body;
         if (!stage_key) {
             res.status(400).json({ error: 'stage_key is required' });
@@ -857,16 +966,17 @@ dashboardRouter.post('/prompts/reset', async (req: Request, res: Response) => {
         const defaultSys = stageDef ? (registry[stageDef.regKey]?.system || '') : '';
         const defaultUser = stageDef?.defaultUser || '';
 
-        await tenantStore.updateUserPrompt(user.id, stage_key, defaultSys, defaultUser);
-        if (stage_key === 'stage2_research') await tenantStore.updateUserPrompt(user.id, 'stage2', defaultSys, defaultUser);
-        if (stage_key === 'stage3_final_edit') await tenantStore.updateUserPrompt(user.id, 'stage3_finalEdit', defaultSys, defaultUser);
+        await tenantStore.updateUserPrompt(user.id, stage_key, defaultSys, defaultUser, project.id);
+        if (stage_key === 'stage2_research') await tenantStore.updateUserPrompt(user.id, 'stage2', defaultSys, defaultUser, project.id);
+        if (stage_key === 'stage3_final_edit') await tenantStore.updateUserPrompt(user.id, 'stage3_finalEdit', defaultSys, defaultUser, project.id);
 
         // Mark as non-customized in SQLite
-        (tenantStore as any).sqliteDb?.prepare('UPDATE user_prompts SET is_customized = 0 WHERE user_id = ? AND (stage_key = ? OR stage_key = ?)')
-            ?.run(user.id, stage_key, stageDef?.regKey || stage_key);
+        (tenantStore as any).sqliteDb?.prepare('UPDATE user_prompts SET is_customized = 0 WHERE user_id = ? AND project_id = ? AND (stage_key = ? OR stage_key = ?)')
+            ?.run(user.id, project.id, stage_key, stageDef?.regKey || stage_key);
 
         res.json({
             ok: true,
+            projectId: project.id,
             prompt: {
                 stage_key: stageDef?.key || stage_key,
                 system_prompt: defaultSys,
@@ -883,12 +993,14 @@ dashboardRouter.post('/prompts/reset', async (req: Request, res: Response) => {
 dashboardRouter.put('/prompts/:stageKey', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
         const stageKey = req.params.stageKey as string;
         const { system_prompt, user_prompt } = req.body;
-        await tenantStore.updateUserPrompt(user.id, stageKey, system_prompt, user_prompt);
-        if (stageKey === 'stage2_research') await tenantStore.updateUserPrompt(user.id, 'stage2', system_prompt, user_prompt);
-        if (stageKey === 'stage3_final_edit') await tenantStore.updateUserPrompt(user.id, 'stage3_finalEdit', system_prompt, user_prompt);
-        res.json({ ok: true });
+        await tenantStore.updateUserPrompt(user.id, stageKey, system_prompt, user_prompt, project.id);
+        if (stageKey === 'stage2_research') await tenantStore.updateUserPrompt(user.id, 'stage2', system_prompt, user_prompt, project.id);
+        if (stageKey === 'stage3_final_edit') await tenantStore.updateUserPrompt(user.id, 'stage3_finalEdit', system_prompt, user_prompt, project.id);
+        res.json({ ok: true, projectId: project.id });
     } catch (err: any) {
         res.status(500).json({ error: err.message });
     }
@@ -897,21 +1009,24 @@ dashboardRouter.put('/prompts/:stageKey', async (req: Request, res: Response) =>
 dashboardRouter.post('/prompts/:stageKey/reset', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
         const stageKey = req.params.stageKey as string;
         const registry = loadPromptRegistry();
         const stageDef = STAGE_DEFS.find((s) => s.key === stageKey || s.regKey === stageKey);
         const defaultSys = stageDef ? (registry[stageDef.regKey]?.system || '') : '';
         const defaultUser = stageDef?.defaultUser || '';
 
-        await tenantStore.updateUserPrompt(user.id, stageKey, defaultSys, defaultUser);
-        if (stageKey === 'stage2_research') await tenantStore.updateUserPrompt(user.id, 'stage2', defaultSys, defaultUser);
-        if (stageKey === 'stage3_final_edit') await tenantStore.updateUserPrompt(user.id, 'stage3_finalEdit', defaultSys, defaultUser);
+        await tenantStore.updateUserPrompt(user.id, stageKey, defaultSys, defaultUser, project.id);
+        if (stageKey === 'stage2_research') await tenantStore.updateUserPrompt(user.id, 'stage2', defaultSys, defaultUser, project.id);
+        if (stageKey === 'stage3_final_edit') await tenantStore.updateUserPrompt(user.id, 'stage3_finalEdit', defaultSys, defaultUser, project.id);
 
-        (tenantStore as any).sqliteDb?.prepare('UPDATE user_prompts SET is_customized = 0 WHERE user_id = ? AND (stage_key = ? OR stage_key = ?)')
-            ?.run(user.id, stageKey, stageDef?.regKey || stageKey);
+        (tenantStore as any).sqliteDb?.prepare('UPDATE user_prompts SET is_customized = 0 WHERE user_id = ? AND project_id = ? AND (stage_key = ? OR stage_key = ?)')
+            ?.run(user.id, project.id, stageKey, stageDef?.regKey || stageKey);
 
         res.json({
             ok: true,
+            projectId: project.id,
             prompt: {
                 stage_key: stageDef?.key || stageKey,
                 system_prompt: defaultSys,
@@ -930,12 +1045,13 @@ dashboardRouter.post('/prompts/:stageKey/reset', async (req: Request, res: Respo
 dashboardRouter.get('/settings', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
-        const settings = await tenantStore.getUserSettings(user.id);
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
+        const userSettings = await tenantStore.getUserSettings(user.id);
         const config = loadConfig();
-        const isAdmin = user.role === 'admin';
 
-        const cronSchedule = settings.cron_schedule || '0 9 * * *';
-        const cronTimezone = settings.cron_timezone || 'Asia/Kolkata';
+        const cronSchedule = project.cron_schedule || '0 9 * * *';
+        const cronTimezone = project.cron_timezone || 'Asia/Kolkata';
         const nextRunAt = getNextRunTime(cronSchedule, cronTimezone);
 
         let startHour = 9;
@@ -950,37 +1066,31 @@ dashboardRouter.get('/settings', async (req: Request, res: Response) => {
                 startHour = parseInt(parts[1], 10) || 9;
             }
         }
-        const scheduleInfo = buildDistributedSchedule(settings.daily_quota || 1, startHour, startMinute);
+        const scheduleInfo = buildDistributedSchedule(project.daily_quota || 1, startHour, startMinute);
 
-        // Check if settings.wp_app_password_encrypted was accidentally populated with the user's platform account password (autofill)
-        let effectiveWpPass = settings.wp_app_password_encrypted || '';
-        if (effectiveWpPass) {
-            const isPlatformPass = await tenantStore.validateCredentials(user.email, effectiveWpPass).catch(() => null);
-            if (isPlatformPass) {
-                effectiveWpPass = '';
-            }
-        }
+        const effectiveWpPass = project.wp_app_password_encrypted || '';
 
-        // Tenant settings: always strictly isolated per user.
-        // When a user has not configured WordPress yet, fields are completely blank.
+        // Multi-tenant project settings: strictly isolated per project.
         const safeSettings = {
-            ...settings,
-            wp_base_url: settings.wp_base_url || '',
-            wp_api_user: settings.wp_api_user || '',
+            project_id: project.id,
+            project_name: project.name,
+            is_default_project: Boolean(project.is_default),
+            wp_base_url: project.wp_base_url || '',
+            wp_api_user: project.wp_api_user || '',
             wp_app_password: effectiveWpPass,
-            ai_provider: settings.ai_provider || config.aiProvider || 'gemini',
-            publish_posture: settings.publish_posture || config.publishPosture || 'auto_publish',
-            daily_quota: settings.daily_quota || config.pipelineDailyQuota || 1,
+            ai_provider: project.ai_provider || config.aiProvider || 'gemini',
+            publish_posture: project.publish_posture || config.publishPosture || 'auto_publish',
+            daily_quota: project.daily_quota || config.pipelineDailyQuota || 1,
             cron_schedule: cronSchedule,
             cron_timezone: cronTimezone,
-            is_automation_enabled: Boolean(settings.is_automation_enabled),
-            last_run_at: settings.last_run_at || null,
+            is_automation_enabled: Boolean(project.is_automation_enabled),
+            last_run_at: project.last_run_at || null,
             next_run_at: nextRunAt,
             schedule_info: scheduleInfo,
             has_wp_password: Boolean(effectiveWpPass),
-            has_ai_key: Boolean(settings.ai_api_key_encrypted || config.aiApiKey || config.geminiApiKey || config.openaiApiKey),
+            has_ai_key: Boolean(userSettings.ai_api_key_encrypted || config.aiApiKey || config.geminiApiKey || config.openaiApiKey),
         };
-        res.json({ settings: safeSettings });
+        res.json({ settings: safeSettings, projectId: project.id, projectName: project.name });
     } catch (err: any) {
         res.status(500).json({ error: err.message });
     }
@@ -989,6 +1099,8 @@ dashboardRouter.get('/settings', async (req: Request, res: Response) => {
 dashboardRouter.put('/settings', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
         const updateData: any = { ...req.body };
 
         if (typeof updateData.wp_base_url === 'string') {
@@ -1000,7 +1112,7 @@ dashboardRouter.put('/settings', async (req: Request, res: Response) => {
             delete updateData.wp_app_password_encrypted;
         } else {
             const rawWpPass = String(updateData.wp_app_password ?? updateData.wp_app_password_encrypted).trim();
-            const isPlatformPass = await tenantStore.validateCredentials(user.email, rawWpPass).catch(() => null);
+            const isPlatformPass = await tenantStore.validateCredentials(user.email, rawWpPass, true).catch(() => null);
             if (isPlatformPass) {
                 delete updateData.wp_app_password;
                 delete updateData.wp_app_password_encrypted;
@@ -1008,14 +1120,17 @@ dashboardRouter.put('/settings', async (req: Request, res: Response) => {
                 updateData.wp_app_password_encrypted = rawWpPass;
             }
         }
-        if (!updateData.ai_api_key_encrypted) {
+        if (updateData.ai_api_key_encrypted || updateData.ai_api_key) {
+            await tenantStore.updateUserSettings(user.id, {
+                ai_api_key_encrypted: updateData.ai_api_key_encrypted || updateData.ai_api_key,
+            });
+            delete updateData.ai_api_key;
             delete updateData.ai_api_key_encrypted;
         }
 
         if (updateData.daily_quota !== undefined || updateData.cron_schedule !== undefined) {
-            const current = await tenantStore.getUserSettings(user.id);
-            const dailyQuota = Number(updateData.daily_quota ?? current.daily_quota) || 1;
-            const scheduleExpr = updateData.cron_schedule || current.cron_schedule || '0 9 * * *';
+            const dailyQuota = Number(updateData.daily_quota ?? project.daily_quota) || 1;
+            const scheduleExpr = updateData.cron_schedule || project.cron_schedule || '0 9 * * *';
             let startHour = 9;
             let startMinute = 0;
             const parts = String(scheduleExpr).trim().split(/\s+/);
@@ -1033,14 +1148,16 @@ dashboardRouter.put('/settings', async (req: Request, res: Response) => {
         }
 
         // Prevent instant posting when saving settings:
-        // Set last_run_at to now so the scheduler waits for the next scheduled slot
-        // and does NOT fire an unexpected immediate catchup for earlier past slots.
         if (updateData.is_automation_enabled || updateData.cron_schedule !== undefined) {
             updateData.last_run_at = new Date().toISOString();
         }
 
-        await tenantStore.updateUserSettings(user.id, updateData);
-        res.json({ ok: true });
+        if (updateData.name && typeof updateData.name === 'string') {
+            updateData.name = updateData.name.trim();
+        }
+
+        await tenantStore.updateProject(user.id, project.id, updateData);
+        res.json({ ok: true, projectId: project.id });
     } catch (err: any) {
         res.status(500).json({ error: err.message });
     }
@@ -1049,6 +1166,8 @@ dashboardRouter.put('/settings', async (req: Request, res: Response) => {
 dashboardRouter.post('/settings', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
         const updateData: any = { ...req.body };
 
         if (typeof updateData.wp_base_url === 'string') {
@@ -1059,9 +1178,8 @@ dashboardRouter.post('/settings', async (req: Request, res: Response) => {
             delete updateData.wp_app_password_encrypted;
         } else {
             const rawWpPass = String(updateData.wp_app_password ?? updateData.wp_app_password_encrypted).trim();
-            const isPlatformPass = await tenantStore.validateCredentials(user.email, rawWpPass).catch(() => null);
+            const isPlatformPass = await tenantStore.validateCredentials(user.email, rawWpPass, true).catch(() => null);
             if (isPlatformPass) {
-                // Prevent browser autofill from corrupting WordPress application password with platform login password
                 delete updateData.wp_app_password;
                 delete updateData.wp_app_password_encrypted;
             } else {
@@ -1069,16 +1187,17 @@ dashboardRouter.post('/settings', async (req: Request, res: Response) => {
             }
         }
 
-        if (!updateData.ai_api_key_encrypted && !updateData.ai_api_key) {
+        if (updateData.ai_api_key_encrypted || updateData.ai_api_key) {
+            await tenantStore.updateUserSettings(user.id, {
+                ai_api_key_encrypted: updateData.ai_api_key_encrypted || updateData.ai_api_key,
+            });
+            delete updateData.ai_api_key;
             delete updateData.ai_api_key_encrypted;
-        } else if (updateData.ai_api_key) {
-            updateData.ai_api_key_encrypted = updateData.ai_api_key;
         }
 
         if (updateData.daily_quota !== undefined || updateData.cron_schedule !== undefined) {
-            const current = await tenantStore.getUserSettings(user.id);
-            const dailyQuota = Number(updateData.daily_quota ?? current.daily_quota) || 1;
-            const scheduleExpr = updateData.cron_schedule || current.cron_schedule || '0 9 * * *';
+            const dailyQuota = Number(updateData.daily_quota ?? project.daily_quota) || 1;
+            const scheduleExpr = updateData.cron_schedule || project.cron_schedule || '0 9 * * *';
             let startHour = 9;
             let startMinute = 0;
             const parts = String(scheduleExpr).trim().split(/\s+/);
@@ -1096,14 +1215,16 @@ dashboardRouter.post('/settings', async (req: Request, res: Response) => {
         }
 
         // Prevent instant posting when saving settings:
-        // Set last_run_at to now so the scheduler waits for the next scheduled slot
-        // and does NOT fire an unexpected immediate catchup for earlier past slots.
         if (updateData.is_automation_enabled || updateData.cron_schedule !== undefined) {
             updateData.last_run_at = new Date().toISOString();
         }
 
-        await tenantStore.updateUserSettings(user.id, updateData);
-        res.json({ ok: true });
+        if (updateData.name && typeof updateData.name === 'string') {
+            updateData.name = updateData.name.trim();
+        }
+
+        await tenantStore.updateProject(user.id, project.id, updateData);
+        res.json({ ok: true, projectId: project.id });
     } catch (err: any) {
         res.status(500).json({ error: err.message });
     }
@@ -1116,7 +1237,9 @@ dashboardRouter.post(['/settings/run-scheduled-now', '/automation/run-test'], as
     res.setTimeout(600_000);
     try {
         const user = (req as any).user;
-        const result = await executeUserScheduledBatch(user.id, 'manual');
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
+        const result = await executeUserScheduledBatch(user.id, 'manual', project.id);
         res.json(result);
     } catch (err: any) {
         res.status(500).json({ ok: false, error: err.message });
@@ -1126,13 +1249,13 @@ dashboardRouter.post(['/settings/run-scheduled-now', '/automation/run-test'], as
 dashboardRouter.post('/settings/test-wp', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
         const { wp_base_url, wp_api_user, wp_app_password } = req.body;
-        const config = loadConfig();
 
-        const currentSettings = await tenantStore.getUserSettings(user.id);
-        const effectiveUrl = normalizeSiteUrl(wp_base_url || currentSettings.wp_base_url);
-        const effectiveUser = wp_api_user || currentSettings.wp_api_user;
-        const effectivePass = wp_app_password || currentSettings.wp_app_password_encrypted;
+        const effectiveUrl = normalizeSiteUrl(wp_base_url || project.wp_base_url);
+        const effectiveUser = wp_api_user || project.wp_api_user;
+        const effectivePass = wp_app_password || project.wp_app_password_encrypted;
 
         if (!effectiveUrl || !effectiveUser || !effectivePass) {
             res.status(400).json({
@@ -1351,8 +1474,10 @@ dashboardRouter.post('/billing/crypto/submit', async (req: Request, res: Respons
 dashboardRouter.get(['/pipeline/runs', '/runs'], async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
-        const runs = await tenantStore.getUserPipelineRuns(user.id);
-        res.json({ runs });
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
+        const runs = await tenantStore.getUserPipelineRuns(user.id, 100, project.id);
+        res.json({ runs, projectId: project.id });
     } catch (err: any) {
         res.status(500).json({ error: err.message });
     }
@@ -1365,6 +1490,8 @@ dashboardRouter.post(['/pipeline/run-now', '/run-now'], async (req: Request, res
     res.setTimeout(600_000);
     try {
         const user = (req as any).user;
+        const projectId = getProjectId(req);
+        const project = await tenantStore.getEffectiveProject(user.id, projectId);
         const profile = await tenantStore.getProfile(user.id);
         if (!profile) {
             res.status(404).json({ ok: false, error: 'User profile not found' });
@@ -1386,27 +1513,27 @@ dashboardRouter.post(['/pipeline/run-now', '/run-now'], async (req: Request, res
         }
 
         // Get next planned keyword
-        const keywords = await tenantStore.getKeywords(user.id, { status: 'planned', limit: 1 });
+        const keywords = await tenantStore.getKeywords(user.id, { status: 'planned', limit: 1, projectId: project.id });
         if (keywords.items.length === 0) {
             res.status(400).json({
                 ok: false,
-                error: 'No planned keywords found in your queue. Please add or import keywords first.',
+                error: `No planned keywords found in "${project.name}" queue. Please add or import keywords first.`,
             });
             return;
         }
 
         const target = keywords.items[0];
-        const settings = await tenantStore.getUserSettings(user.id);
+        const userSettings = await tenantStore.getUserSettings(user.id);
         const config = loadConfig();
 
-        const effectiveWpBase = normalizeSiteUrl(settings.wp_base_url);
-        const effectiveWpUser = settings.wp_api_user;
-        const effectiveWpPass = settings.wp_app_password_encrypted;
+        const effectiveWpBase = normalizeSiteUrl(project.wp_base_url);
+        const effectiveWpUser = project.wp_api_user;
+        const effectiveWpPass = project.wp_app_password_encrypted;
 
         if (!effectiveWpBase || !effectiveWpUser || !effectiveWpPass) {
             res.status(400).json({
                 ok: false,
-                error: 'WordPress settings are not configured. Go to Settings and configure your site connection.',
+                error: `WordPress settings for project "${project.name}" are not configured. Go to Settings and configure your site connection.`,
             });
             return;
         }
@@ -1415,12 +1542,12 @@ dashboardRouter.post(['/pipeline/run-now', '/run-now'], async (req: Request, res
             wpBaseUrl: effectiveWpBase,
             wpApiUser: effectiveWpUser,
             wpApplicationPassword: effectiveWpPass,
-            publishPosture: (settings.publish_posture as any) || config.publishPosture || 'auto_publish',
+            publishPosture: (project.publish_posture as any) || config.publishPosture || 'auto_publish',
         };
 
-        if (settings.ai_api_key_encrypted) {
-            configOverride.aiApiKey = settings.ai_api_key_encrypted;
-            configOverride.aiProvider = settings.ai_provider || config.aiProvider;
+        if (userSettings.ai_api_key_encrypted) {
+            configOverride.aiApiKey = userSettings.ai_api_key_encrypted;
+            configOverride.aiProvider = project.ai_provider || userSettings.ai_provider || config.aiProvider;
         }
 
         // Fast pre-flight check to verify WordPress credentials before running pipeline
@@ -1448,7 +1575,7 @@ dashboardRouter.post(['/pipeline/run-now', '/run-now'], async (req: Request, res
         });
 
         const start = Date.now();
-        const customPrompts = await getUserCustomPromptsMap(user.id);
+        const customPrompts = await getUserCustomPromptsMap(user.id, project.id);
         const runRes = await runKeywordJob({
             keyword: target.keyword,
             contentType: target.content_type,
@@ -1473,6 +1600,7 @@ dashboardRouter.post(['/pipeline/run-now', '/run-now'], async (req: Request, res
             });
             await tenantStore.recordPipelineRun({
                 userId: user.id,
+                projectId: project.id,
                 keywordId: target.id,
                 keywordText: target.keyword,
                 status: 'failed',
@@ -1493,6 +1621,7 @@ dashboardRouter.post(['/pipeline/run-now', '/run-now'], async (req: Request, res
 
         await tenantStore.recordPipelineRun({
             userId: user.id,
+            projectId: project.id,
             keywordId: target.id,
             keywordText: target.keyword,
             status: 'success',
@@ -1515,6 +1644,7 @@ dashboardRouter.post(['/pipeline/run-now', '/run-now'], async (req: Request, res
             published_url: runRes.published_url,
             wp_post_id: runRes.wp_post_id,
             status: finalStatus,
+            projectId: project.id,
         });
     } catch (err: any) {
         res.status(500).json({ ok: false, error: err.message });

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
+import { useProject } from "@/context/project-context";
 import { AuthScreen } from "@/components/auth/AuthScreen";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { QuotaAlertBanner } from "@/components/dashboard/QuotaAlertBanner";
@@ -11,6 +12,7 @@ import { Sparkles, Zap, Menu, X } from "lucide-react";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
+  const { activeProject } = useProject();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -66,13 +68,21 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <div className="text-[10px] text-slate-400">SaaS Automation</div>
           </div>
         </Link>
-        <button
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition"
-          aria-label="Toggle navigation menu"
-        >
-          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        <div className="flex items-center space-x-2">
+          {activeProject && (
+            <div className="flex items-center space-x-1.5 px-2 py-1 rounded-md bg-slate-800 text-[11px] text-slate-300 border border-slate-700 max-w-[140px] truncate">
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${activeProject.wp_base_url ? "bg-emerald-400" : "bg-slate-500"}`} />
+              <span className="truncate">{activeProject.name}</span>
+            </div>
+          )}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition"
+            aria-label="Toggle navigation menu"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </header>
 
       {/* Mobile Backdrop Overlay */}

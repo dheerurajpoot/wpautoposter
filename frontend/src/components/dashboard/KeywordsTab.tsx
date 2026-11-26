@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useMemo } from "react";
 import { useAuth } from "@/context/auth-context";
+import { useProject } from "@/context/project-context";
 import { apiFetch, KeywordRecord, getAuthToken } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
@@ -158,6 +159,7 @@ function renderDateTime(kw: KeywordRecord) {
 export function KeywordsTab() {
   const { showToast } = useToast();
   const { refreshUser } = useAuth();
+  const { activeProject } = useProject();
   const [keywords, setKeywords] = useState<KeywordRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [runningId, setRunningId] = useState<string | null>(null);
@@ -201,7 +203,7 @@ export function KeywordsTab() {
 
   useEffect(() => {
     loadKeywords();
-  }, [statusFilter, clusterFilter, searchQuery]);
+  }, [statusFilter, clusterFilter, searchQuery, activeProject?.id]);
 
   // Derived filter options
   const clusters = useMemo(() => {
@@ -479,9 +481,16 @@ export function KeywordsTab() {
       {/* ── HEADER & PRIMARY ACTIONS ───────────────────────────────── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Keyword & Content Planner</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold text-slate-900">Keyword & Content Planner</h1>
+            {activeProject && (
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                {activeProject.name}
+              </span>
+            )}
+          </div>
           <p className="text-sm text-slate-500">
-            Manage your blog topic ideas, assigned WordPress categories, and automated publishing queue.
+            Manage your blog topic ideas, assigned WordPress categories, and automated publishing queue for {activeProject?.name || "this project"}.
           </p>
         </div>
 
@@ -504,7 +513,7 @@ export function KeywordsTab() {
           </Button>
 
           <a
-            href={`/api/dashboard/keywords/export-csv?token=${encodeURIComponent(getAuthToken() || "")}`}
+            href={`/api/dashboard/keywords/export-csv?token=${encodeURIComponent(getAuthToken() || "")}&projectId=${encodeURIComponent(activeProject?.id || "")}`}
             download="keyword.csv"
             className="inline-flex items-center space-x-1.5 px-3 py-2 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-semibold transition"
           >

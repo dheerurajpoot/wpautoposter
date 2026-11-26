@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/context/auth-context";
+import { ProjectProvider } from "@/context/project-context";
 import { ToastProvider } from "@/components/ui/toast";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 
@@ -19,7 +20,9 @@ export default function RootLayout({
       <body className="min-h-screen font-sans antialiased bg-slate-50 text-slate-900" suppressHydrationWarning>
         <ToastProvider>
           <AuthProvider>
-            <DashboardShell>{children}</DashboardShell>
+            <ProjectProvider>
+              <DashboardShell>{children}</DashboardShell>
+            </ProjectProvider>
           </AuthProvider>
         </ToastProvider>
       </body>

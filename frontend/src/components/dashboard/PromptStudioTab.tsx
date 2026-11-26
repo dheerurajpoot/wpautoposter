@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
+import { useProject } from "@/context/project-context";
 import { apiFetch, UserPromptRecord } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
@@ -209,6 +210,7 @@ const IMAGE_STYLE_PRESETS = [
 
 export function PromptStudioTab() {
   const { showToast } = useToast();
+  const { activeProject } = useProject();
   const [promptsMap, setPromptsMap] = useState<Record<string, UserPromptRecord>>({});
   const [branding, setBranding] = useState<{
     siteUrl: string;
@@ -272,7 +274,7 @@ export function PromptStudioTab() {
 
   useEffect(() => {
     loadPrompts();
-  }, []);
+  }, [activeProject?.id]);
 
   const handleStageSelect = (stageId: string) => {
     setSelectedStage(stageId);
@@ -425,6 +427,11 @@ export function PromptStudioTab() {
               <div>
                 <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
                   Prompt Studio
+                  {activeProject && (
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-600/60 border border-indigo-400/40 text-indigo-100">
+                      {activeProject.name}
+                    </span>
+                  )}
                 </h1>
                 <p className="text-xs text-indigo-200">
                   Tailor AI writing tone, research depth, article length, and visual styles to your exact needs.

@@ -179,7 +179,8 @@ export interface ScheduledBatchResult {
  */
 export async function executeUserScheduledBatch(
     userId: string,
-    triggeredBy: 'cron' | 'manual' = 'cron'
+    triggeredBy: 'cron' | 'manual' = 'cron',
+    targetProjectId?: string
 ): Promise<ScheduledBatchResult> {
     const messages: string[] = [];
     const keywordsProcessed: string[] = [];
@@ -187,6 +188,7 @@ export async function executeUserScheduledBatch(
     let failedCount = 0;
 
     try {
+        const project = await tenantStore.getEffectiveProject(userId, targetProjectId);
         const settings = await tenantStore.getUserSettings(userId);
         const profile = await tenantStore.getProfile(userId);
 
@@ -218,13 +220,13 @@ export async function executeUserScheduledBatch(
 
         // WordPress configuration check
         const config = loadConfig();
-        const effectiveWpBase = normalizeSiteUrl(settings.wp_base_url);
-        const effectiveWpUser = settings.wp_api_user;
-        const effectivePass = settings.wp_app_password_encrypted;
+        const effectiveWpBase = normalizeSiteUrl(project.wp_base_url || settings.wp_base_url);
+        const effectiveWpUser = project.wp_api_user || settings.wp_api_user;
+        const effectivePass = project.wp_app_password_encrypted || settings.wp_app_password_encrypted;
 
         if (!effectiveWpBase || !effectiveWpUser || !effectivePass) {
-            const msg = 'WordPress settings not configured. Please configure WordPress URL, user, and Application Password in Settings.';
-            logger.warn('executeUserScheduledBatch: missing WP config', { userId, effectiveWpBase, effectiveWpUser });
+            const msg = `WordPress settings not configured for project "${project.name}". Please configure WordPress URL, user, and Application Password in Settings.`;
+            logger.warn('executeUserScheduledBatch: missing WP config', { userId, projectId: project.id, effectiveWpBase, effectiveWpUser });
             messages.push(msg);
             return { ok: false, successCount: 0, failedCount: 0, messages, keywordsProcessed };
         }
@@ -242,13 +244,15 @@ export async function executeUserScheduledBatch(
             const friendlyErr = formatWpErrorMessage(checkRes.error || '401', effectiveWpUser);
             logger.error('executeUserScheduledBatch: WordPress pre-flight 401 — halting batch', {
                 userId,
+                projectId: project.id,
                 error: friendlyErr,
             });
 
             await tenantStore.recordPipelineRun({
                 userId,
+                projectId: project.id,
                 keywordId: null,
-                keywordText: 'Scheduled Auto-Post Run (Pre-flight Authentication Check)',
+                keywordText: `Scheduled Auto-Post Run (${project.name} - Pre-flight Check)`,
                 status: 'failed',
                 wpPostId: 0,
                 wpPostUrl: '',
@@ -264,45 +268,50 @@ export async function executeUserScheduledBatch(
         // In manual test mode, it also processes 1 post immediately to verify the pipeline.
         const batchCount = 1;
 
-        // Fetch next planned keyword
+        // Fetch next planned keyword scoped to this project
         const { items: plannedKeywords } = await tenantStore.getKeywords(userId, {
+            projectId: project.id,
             status: 'planned',
             limit: batchCount,
         });
 
         if (plannedKeywords.length === 0) {
-            const msg = 'No planned keywords found in queue. Add or import keywords to schedule daily posts.';
-            logger.info('executeUserScheduledBatch: no planned keywords', { userId });
+            const msg = `No planned keywords found in queue for project "${project.name}". Add or import keywords to schedule daily posts.`;
+            logger.info('executeUserScheduledBatch: no planned keywords', { userId, projectId: project.id });
             messages.push(msg);
             return { ok: true, successCount: 0, failedCount: 0, messages, keywordsProcessed };
         }
 
         logger.info('executeUserScheduledBatch: starting batch', {
             userId,
+            projectId: project.id,
+            projectName: project.name,
             batchCount: plannedKeywords.length,
             triggeredBy,
-            timezone: settings.cron_timezone,
+            timezone: project.cron_timezone || settings.cron_timezone,
             targetKeyword: plannedKeywords[0]?.keyword,
         });
 
-        // Mark last_run_at early so duplicate cron ticks won't re-trigger
-        await tenantStore.updateUserSettings(userId, {
-            last_run_at: new Date().toISOString(),
-        });
+        // Mark last_run_at early on both project and user_settings
+        const nowIso = new Date().toISOString();
+        await tenantStore.updateProject(userId, project.id, { last_run_at: nowIso }).catch(() => {});
+        await tenantStore.updateUserSettings(userId, { last_run_at: nowIso }).catch(() => {});
 
-        // Fetch user custom prompts
-        const customPrompts = await tenantStore.getUserCustomPromptsMap(userId);
+        // Fetch user custom prompts for this project
+        const customPrompts = await tenantStore.getUserCustomPromptsMap(userId, project.id);
 
         const configOverride: Partial<PipelineConfig> = {
             wpBaseUrl: effectiveWpBase,
             wpApiUser: effectiveWpUser,
             wpApplicationPassword: effectivePass,
-            publishPosture: (settings.publish_posture as any) || config.publishPosture || 'auto_publish',
+            publishPosture: (project.publish_posture as any) || (settings.publish_posture as any) || config.publishPosture || 'auto_publish',
         };
 
-        if (settings.ai_api_key_encrypted) {
-            configOverride.aiApiKey = settings.ai_api_key_encrypted;
-            configOverride.aiProvider = settings.ai_provider || config.aiProvider;
+        const aiKey = project.ai_api_key_encrypted || settings.ai_api_key_encrypted;
+        const aiProvider = project.ai_provider || settings.ai_provider || config.aiProvider;
+        if (aiKey) {
+            configOverride.aiApiKey = aiKey;
+            configOverride.aiProvider = aiProvider;
         }
 
         // Process keyword
@@ -340,6 +349,7 @@ export async function executeUserScheduledBatch(
                     });
                     await tenantStore.recordPipelineRun({
                         userId,
+                        projectId: project.id,
                         keywordId: target.id,
                         keywordText: target.keyword,
                         status: 'failed',
@@ -354,6 +364,7 @@ export async function executeUserScheduledBatch(
                     const finalStatus = runRes.final_status === 'draft_wp' ? 'drafted' : 'published';
                     await tenantStore.recordPipelineRun({
                         userId,
+                        projectId: project.id,
                         keywordId: target.id,
                         keywordText: target.keyword,
                         status: 'success',
@@ -381,6 +392,7 @@ export async function executeUserScheduledBatch(
                 });
                 await tenantStore.recordPipelineRun({
                     userId,
+                    projectId: project.id,
                     keywordId: target.id,
                     keywordText: target.keyword,
                     status: 'failed',
@@ -435,8 +447,9 @@ export async function checkAndRunSaasAutomations(): Promise<void> {
 
             const check = isScheduleDue(schedule, timezone, settings.last_run_at, now);
             if (check.isDue) {
-                logger.info('checkAndRunSaasAutomations: schedule matched for user', {
+                logger.info('checkAndRunSaasAutomations: schedule matched for user project', {
                     userId: settings.user_id,
+                    projectId: (settings as any).project_id,
                     email: profile.email,
                     schedule,
                     timezone,
@@ -446,9 +459,10 @@ export async function checkAndRunSaasAutomations(): Promise<void> {
                 });
 
                 // Run batch asynchronously so one user does not block the entire tick
-                executeUserScheduledBatch(settings.user_id, 'cron').catch((err) => {
-                    logger.error('checkAndRunSaasAutomations: batch error for user', {
+                executeUserScheduledBatch(settings.user_id, 'cron', (settings as any).project_id).catch((err) => {
+                    logger.error('checkAndRunSaasAutomations: batch error for user project', {
                         userId: settings.user_id,
+                        projectId: (settings as any).project_id,
                         error: err.message,
                     });
                 });

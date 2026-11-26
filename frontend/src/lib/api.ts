@@ -130,8 +130,41 @@ export interface SubscriptionPlan {
   priceINR: number;
   priceUSDT: number;
   monthlyQuota: number;
+  maxProjects?: number;
   features: string[];
   popular?: boolean;
+}
+
+export interface ProjectRecord {
+  id: string;
+  user_id: string;
+  name: string;
+  wp_base_url: string;
+  wp_api_user: string;
+  wp_app_password_encrypted?: string;
+  ai_provider: 'gemini' | 'openai';
+  ai_api_key_encrypted?: string;
+  publish_posture: 'always_draft' | 'auto_publish';
+  daily_quota: number;
+  cron_schedule: string;
+  cron_timezone: string;
+  is_automation_enabled: boolean;
+  last_run_at: string | null;
+  is_default: boolean;
+  keywords_count?: number;
+  published_count?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export function getActiveProjectId(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem('wcap_active_project_id');
+}
+
+export function setActiveProjectId(projectId: string) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem('wcap_active_project_id', projectId);
 }
 
 export interface AdminMetrics {
@@ -179,6 +212,12 @@ export async function apiFetch<T = any>(endpoint: string, options: RequestInit =
     headers.set('Authorization', `Bearer ${token}`);
   }
 
+  const isAuthEndpoint = endpoint.includes('/api/auth/login') || endpoint.includes('/api/auth/register');
+  const activeProjectId = getActiveProjectId();
+  if (activeProjectId && !isAuthEndpoint && !headers.has('x-project-id')) {
+    headers.set('x-project-id', activeProjectId);
+  }
+
   if (options.body && typeof options.body === 'object' && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
     options.body = JSON.stringify(options.body);
@@ -190,10 +229,9 @@ export async function apiFetch<T = any>(endpoint: string, options: RequestInit =
   const data = await res.json().catch(() => ({}));
 
   if (res.status === 401) {
-    // Only clear token and reload if this is genuinely a SaaS session expiration
+    // Only clear token and reload if this is genuinely a SaaS user session expiration
     const isUserAuthFailure =
       targetUrl.includes('/api/auth/me') ||
-      data.error === 'unauthorized' ||
       data.code === 'SESSION_EXPIRED';
 
     if (isUserAuthFailure) {

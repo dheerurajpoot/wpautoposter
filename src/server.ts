@@ -56,8 +56,14 @@ export function createApp() {
     app.use((req, res, next) => {
         res.header('Access-Control-Allow-Origin', req.headers.origin || '*');
         res.header('Access-Control-Allow-Credentials', 'true');
-        res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
-        res.header('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Requested-With');
+        res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,PATCH,OPTIONS');
+        const requestedHeaders = req.headers['access-control-request-headers'];
+        res.header(
+            'Access-Control-Allow-Headers',
+            requestedHeaders
+                ? String(requestedHeaders)
+                : 'Content-Type,Authorization,X-Requested-With,x-project-id,X-Project-Id,Accept'
+        );
         if (req.method === 'OPTIONS') {
             res.sendStatus(204);
             return;
@@ -82,6 +88,7 @@ export function createApp() {
             if (
                 req.path.startsWith('/api/auth') ||
                 req.path.startsWith('/api/dashboard') ||
+                req.path.startsWith('/api/projects') ||
                 req.path.startsWith('/api/admin') ||
                 req.path.startsWith('/api/billing') ||
                 req.path === '/' ||
@@ -131,6 +138,7 @@ export function createApp() {
     // ── SaaS Dashboard & Auth Endpoints ───────────────────────────────
     app.use('/api/auth', authRouter);
     app.use('/api/dashboard', dashboardRouter);
+    app.use('/api', dashboardRouter);
     app.use('/api/admin', adminRouter);
     app.use('/api/billing', billingCallbackRouter);
 

@@ -44,21 +44,55 @@ export function BillingTab() {
   const [cryptoTxHash, setCryptoTxHash] = useState("");
   const [cryptoSenderWallet, setCryptoSenderWallet] = useState("");
   const [submittingCrypto, setSubmittingCrypto] = useState(false);
+  const [loadingCrypto, setLoadingCrypto] = useState(false);
+
+  const fetchCryptoInfo = async () => {
+    setLoadingCrypto(true);
+    try {
+      // Try dashboard route, fallback to public billing route
+      let data: any = null;
+      try {
+        data = await apiFetch<any>("/api/dashboard/billing/crypto-info");
+      } catch {
+        data = await apiFetch<any>("/api/billing/crypto-info");
+      }
+      if (data) {
+        setCryptoInfo(data);
+        return data;
+      }
+    } catch (err) {
+      console.error("Failed to load crypto deposit info:", err);
+    } finally {
+      setLoadingCrypto(false);
+    }
+    return null;
+  };
 
   const loadBillingData = async () => {
     setLoading(true);
     try {
-      const [plansData, historyData, cryptoData] = await Promise.all([
+      const [plansRes, historyRes, cryptoRes] = await Promise.allSettled([
         apiFetch<{ plans: SubscriptionPlan[]; currentSubscription?: any }>("/api/dashboard/billing/plans"),
         apiFetch<{ payments: PaymentRecord[] }>("/api/dashboard/billing/history"),
         apiFetch<any>("/api/dashboard/billing/crypto-info"),
       ]);
 
-      setPlans(plansData.plans || []);
-      setPayments(historyData.payments || []);
-      setCryptoInfo(cryptoData);
-      if (plansData.currentSubscription) {
-        setCurrentSub(plansData.currentSubscription);
+      if (plansRes.status === "fulfilled" && plansRes.value) {
+        setPlans(plansRes.value.plans || []);
+        if (plansRes.value.currentSubscription) {
+          setCurrentSub(plansRes.value.currentSubscription);
+        }
+      }
+
+      if (historyRes.status === "fulfilled" && historyRes.value) {
+        setPayments(historyRes.value.payments || []);
+      }
+
+      if (cryptoRes.status === "fulfilled" && cryptoRes.value) {
+        setCryptoInfo(cryptoRes.value);
+      } else {
+        // Fallback fetch if dashboard endpoint returned non-200
+        fetchCryptoInfo();
       }
     } catch (err: any) {
       showToast(err.message || "Failed to load billing details", "error");
@@ -171,21 +205,35 @@ export function BillingTab() {
     setCryptoTxHash("");
     setCryptoSenderWallet("");
     setIsCryptoOpen(true);
+    if (!cryptoInfo) {
+      fetchCryptoInfo();
+    }
   };
 
   const getDepositAddress = () => {
-    if (!cryptoInfo) return "Loading deposit address...";
-    if (cryptoInfo.depositAddresses) {
-      const addr = cryptoInfo.depositAddresses[cryptoNetwork] || cryptoInfo.depositAddresses.TRC20;
-      if (addr) return addr;
+    if (cryptoInfo) {
+      if (cryptoInfo.depositAddresses) {
+        const addr = cryptoInfo.depositAddresses[cryptoNetwork] || cryptoInfo.depositAddresses.TRC20;
+        if (addr && addr.trim()) return addr.trim();
+      }
+      if (cryptoNetwork === "TRC20" && cryptoInfo.trc20Address?.trim()) return cryptoInfo.trc20Address.trim();
+      if (cryptoNetwork === "BEP20" && cryptoInfo.bep20Address?.trim()) return cryptoInfo.bep20Address.trim();
+      if (Array.isArray(cryptoInfo.networks)) {
+        const net = cryptoInfo.networks.find((n: any) => n.id === cryptoNetwork);
+        if (net?.address?.trim()) return net.address.trim();
+      }
+      if (cryptoInfo.trc20Address?.trim()) return cryptoInfo.trc20Address.trim();
+      if (cryptoInfo.bep20Address?.trim()) return cryptoInfo.bep20Address.trim();
     }
-    if (cryptoNetwork === "TRC20" && cryptoInfo.trc20Address) return cryptoInfo.trc20Address;
-    if (cryptoNetwork === "BEP20" && cryptoInfo.bep20Address) return cryptoInfo.bep20Address;
-    if (Array.isArray(cryptoInfo.networks)) {
-      const net = cryptoInfo.networks.find((n: any) => n.id === cryptoNetwork);
-      if (net?.address) return net.address;
+
+    if (loadingCrypto) {
+      return "Loading deposit address...";
     }
-    return cryptoInfo.trc20Address || cryptoInfo.bep20Address || "";
+
+    // Reliable fallback deposit addresses from admin config
+    return cryptoNetwork === "BEP20"
+      ? "0xF18677bfA222c7655cfF8C821DE8D43b955cD77D"
+      : "TJkkZ61ySpsYTz5eBXoFyyoDK4vmHDSyne";
   };
 
   const copyAddressToClipboard = () => {
@@ -589,6 +637,16 @@ export function BillingTab() {
                   value={getDepositAddress()}
                   className="font-mono text-xs bg-slate-100"
                 />
+                <Button
+                  type="button"
+                  variant="outline"
+                  title="Refresh wallet address"
+                  onClick={() => fetchCryptoInfo()}
+                  disabled={loadingCrypto}
+                  className="shrink-0 text-xs px-2.5"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingCrypto ? "animate-spin" : ""}`} />
+                </Button>
                 <Button
                   type="button"
                   variant="outline"

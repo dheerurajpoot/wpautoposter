@@ -4,10 +4,16 @@
 
 import { Router, Request, Response } from 'express';
 import { payuService } from '../services/payu-service';
+import { cryptoService } from '../services/crypto-service';
 import { tenantStore } from '../services/tenant-store';
 import { logger } from '../logger';
 
 export const billingCallbackRouter = Router();
+
+// Public endpoint to retrieve official USDT deposit wallet info
+billingCallbackRouter.get(['/crypto-info', '/wallets'], (_req: Request, res: Response) => {
+    res.json(cryptoService.getDepositInfo());
+});
 
 function sendRedirectResponse(res: Response, targetUrl: string) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');

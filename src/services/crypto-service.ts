@@ -60,6 +60,22 @@ export class CryptoService {
      * Get deposit address and supported network information
      */
     getDepositInfo(): CryptoDepositConfig {
+        // Re-read configuration from disk if available to reflect latest admin updates
+        try {
+            if (fs.existsSync(this.configFilePath)) {
+                const raw = fs.readFileSync(this.configFilePath, 'utf8');
+                const parsed = JSON.parse(raw);
+                if (parsed.trc20Address && parsed.trc20Address.trim()) {
+                    this.trc20Address = parsed.trc20Address.trim();
+                }
+                if (parsed.bep20Address && parsed.bep20Address.trim()) {
+                    this.bep20Address = parsed.bep20Address.trim();
+                }
+            }
+        } catch {
+            // Keep current values
+        }
+
         return {
             trc20Address: this.trc20Address,
             bep20Address: this.bep20Address,
@@ -92,8 +108,10 @@ export class CryptoService {
      * Update official deposit addresses and persist to disk
      */
     updateDepositAddresses(trc20: string, bep20: string): void {
-        this.trc20Address = (trc20 || '').trim() || this.trc20Address;
-        this.bep20Address = (bep20 || '').trim() || this.bep20Address;
+        const cleanTrc = (trc20 || '').trim();
+        const cleanBep = (bep20 || '').trim();
+        if (cleanTrc) this.trc20Address = cleanTrc;
+        if (cleanBep) this.bep20Address = cleanBep;
 
         try {
             const dataDir = path.dirname(this.configFilePath);

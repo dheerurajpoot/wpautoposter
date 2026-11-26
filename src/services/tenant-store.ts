@@ -46,9 +46,32 @@ export interface UserSettings {
     last_run_at: string | null;
 }
 
+export interface ProjectRecord {
+    id: string;
+    user_id: string;
+    name: string;
+    wp_base_url: string;
+    wp_api_user: string;
+    wp_app_password_encrypted: string;
+    ai_provider: 'gemini' | 'openai';
+    ai_api_key_encrypted: string;
+    publish_posture: 'always_draft' | 'auto_publish';
+    daily_quota: number;
+    cron_schedule: string;
+    cron_timezone: string;
+    is_automation_enabled: boolean;
+    last_run_at: string | null;
+    is_default: boolean;
+    keywords_count?: number;
+    published_count?: number;
+    created_at: string;
+    updated_at: string;
+}
+
 export interface KeywordRecord {
     id: string;
     user_id: string;
+    project_id?: string | null;
     row_order: number;
     keyword: string;
     content_type: string;
@@ -80,6 +103,7 @@ export interface KeywordRecord {
 export interface UserPromptRecord {
     id: string;
     user_id: string;
+    project_id?: string | null;
     stage_key: string;
     system_prompt: string;
     user_prompt: string;
@@ -181,6 +205,7 @@ export class TenantStore {
         }
         const dbPath = path.join(dataDir, 'saas.db');
         this.sqliteDb = new Database(dbPath);
+        this.sqliteDb.pragma('foreign_keys = OFF');
         this.initSqliteSchema();
     }
 
@@ -301,6 +326,7 @@ export class TenantStore {
             CREATE TABLE IF NOT EXISTS pipeline_runs (
                 id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
+                project_id TEXT,
                 keyword_id TEXT,
                 keyword_text TEXT NOT NULL,
                 status TEXT NOT NULL,
@@ -310,7 +336,46 @@ export class TenantStore {
                 fail_reasons TEXT,
                 created_at TEXT NOT NULL DEFAULT (datetime('now'))
             );
+
+            CREATE TABLE IF NOT EXISTS projects (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                domain TEXT,
+                wp_base_url TEXT DEFAULT '',
+                wp_api_user TEXT DEFAULT '',
+                wp_app_password_encrypted TEXT DEFAULT '',
+                ai_provider TEXT NOT NULL DEFAULT 'gemini',
+                ai_api_key_encrypted TEXT DEFAULT '',
+                publish_posture TEXT NOT NULL DEFAULT 'always_draft',
+                daily_quota INTEGER NOT NULL DEFAULT 1,
+                cron_schedule TEXT NOT NULL DEFAULT '0 6 * * *',
+                cron_timezone TEXT NOT NULL DEFAULT 'Asia/Kolkata',
+                is_automation_enabled INTEGER NOT NULL DEFAULT 0,
+                is_default INTEGER NOT NULL DEFAULT 0,
+                last_run_at TEXT,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
         `);
+
+        // Migration: Ensure project_id exists in keywords, user_prompts, and pipeline_runs
+        try {
+            const kwCols = (this.sqliteDb.prepare('PRAGMA table_info(keywords)').all() as any[]).map((c) => c.name);
+            if (!kwCols.includes('project_id')) {
+                this.sqliteDb.exec('ALTER TABLE keywords ADD COLUMN project_id TEXT');
+            }
+            const promptCols = (this.sqliteDb.prepare('PRAGMA table_info(user_prompts)').all() as any[]).map((c) => c.name);
+            if (!promptCols.includes('project_id')) {
+                this.sqliteDb.exec('ALTER TABLE user_prompts ADD COLUMN project_id TEXT');
+            }
+            const runCols = (this.sqliteDb.prepare('PRAGMA table_info(pipeline_runs)').all() as any[]).map((c) => c.name);
+            if (!runCols.includes('project_id')) {
+                this.sqliteDb.exec('ALTER TABLE pipeline_runs ADD COLUMN project_id TEXT');
+            }
+        } catch (migErr) {
+            logger.warn('TenantStore: project_id migration check skipped or failed', { error: String(migErr) });
+        }
 
         // Migration: Ensure all rich SEO keyword columns exist in SQLite keywords table
         try {
@@ -360,6 +425,48 @@ export class TenantStore {
             for (const t of defaultTemplates) {
                 insertStmt.run(uuid(), t.stage_key, t.system, t.user);
             }
+        }
+
+        // Backfill: Ensure existing SQLite users have a default project
+        try {
+            const users = this.sqliteDb.prepare('SELECT id FROM profiles').all() as any[];
+            for (const u of users) {
+                const count = (this.sqliteDb.prepare('SELECT count(*) as c FROM projects WHERE user_id = ?').get(u.id) as any).c;
+                if (count === 0) {
+                    const settings = this.sqliteDb.prepare('SELECT * FROM user_settings WHERE user_id = ?').get(u.id) as any;
+                    const branding = extractSiteBranding(settings?.wp_base_url || '');
+                    const projectName = branding.siteName && branding.siteName !== 'My Site' ? branding.siteName : 'Primary Website';
+                    const projId = uuid();
+                    this.sqliteDb.prepare(`
+                        INSERT INTO projects (
+                            id, user_id, name, wp_base_url, wp_api_user, wp_app_password_encrypted,
+                            ai_provider, ai_api_key_encrypted, publish_posture, daily_quota,
+                            cron_schedule, cron_timezone, is_automation_enabled, last_run_at, is_default,
+                            created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'))
+                    `).run(
+                        projId,
+                        u.id,
+                        projectName,
+                        settings?.wp_base_url || '',
+                        settings?.wp_api_user || '',
+                        settings?.wp_app_password_encrypted || '',
+                        settings?.ai_provider || 'gemini',
+                        settings?.ai_api_key_encrypted || '',
+                        settings?.publish_posture || 'always_draft',
+                        settings?.daily_quota || 1,
+                        settings?.cron_schedule || '0 6 * * *',
+                        settings?.cron_timezone || 'Asia/Kolkata',
+                        settings?.is_automation_enabled ? 1 : 0,
+                        settings?.last_run_at || null
+                    );
+                    this.sqliteDb.prepare("UPDATE keywords SET project_id = ? WHERE user_id = ? AND (project_id IS NULL OR project_id = '')").run(projId, u.id);
+                    this.sqliteDb.prepare("UPDATE user_prompts SET project_id = ? WHERE user_id = ? AND (project_id IS NULL OR project_id = '')").run(projId, u.id);
+                    this.sqliteDb.prepare("UPDATE pipeline_runs SET project_id = ? WHERE user_id = ? AND (project_id IS NULL OR project_id = '')").run(projId, u.id);
+                }
+            }
+        } catch (backfillErr) {
+            logger.warn('TenantStore: SQLite project backfill error', { error: String(backfillErr) });
         }
     }
 
@@ -479,7 +586,7 @@ export class TenantStore {
         return (await this.getProfile(id))!;
     }
 
-    async validateCredentials(email: string, passwordPlain: string): Promise<UserProfile | null> {
+    async validateCredentials(email: string, passwordPlain: string, quiet = false): Promise<UserProfile | null> {
         const cleanEmail = email.toLowerCase().trim();
 
         if (this.isSupabase && (this.supabaseAnon || this.supabase)) {
@@ -490,7 +597,9 @@ export class TenantStore {
             });
 
             if (error || !data.user) {
-                logger.warn('Supabase login failed', { email: cleanEmail, error: error?.message });
+                if (!quiet) {
+                    logger.warn('Supabase login failed', { email: cleanEmail, error: error?.message });
+                }
                 return null;
             }
 
@@ -804,6 +913,479 @@ export class TenantStore {
         }));
     }
 
+    // ── PROJECT / MULTI-SITE METHODS ───────────────────────────────
+
+    async getProjects(userId: string): Promise<ProjectRecord[]> {
+        await this.ensureDefaultProject(userId);
+
+        if (this.isSupabase && this.supabase) {
+            const { data, error } = await this.supabase
+                .from('projects')
+                .select('*')
+                .eq('user_id', userId)
+                .order('is_default', { ascending: false })
+                .order('created_at', { ascending: true });
+            
+            if (error) {
+                logger.warn('getProjects: Supabase error, fallback to SQLite', { error: error.message });
+            } else if (data && data.length > 0) {
+                return data as ProjectRecord[];
+            }
+        }
+
+        const rows = this.sqliteDb!
+            .prepare('SELECT * FROM projects WHERE user_id = ? ORDER BY is_default DESC, created_at ASC')
+            .all(userId) as any[];
+
+        return rows.map((r) => ({
+            ...r,
+            is_default: Boolean(r.is_default),
+            is_automation_enabled: Boolean(r.is_automation_enabled),
+        })) as ProjectRecord[];
+    }
+
+    async ensureDefaultProject(userId: string): Promise<ProjectRecord> {
+        if (this.isSupabase && this.supabase) {
+            const { data } = await this.supabase
+                .from('projects')
+                .select('*')
+                .eq('user_id', userId)
+                .order('is_default', { ascending: false })
+                .limit(1);
+
+            if (data && data.length > 0) {
+                return data[0] as ProjectRecord;
+            }
+        }
+
+        const existing = this.sqliteDb!
+            .prepare('SELECT * FROM projects WHERE user_id = ? ORDER BY is_default DESC, created_at ASC LIMIT 1')
+            .get(userId) as any;
+
+        if (existing) {
+            return {
+                ...existing,
+                is_default: Boolean(existing.is_default),
+                is_automation_enabled: Boolean(existing.is_automation_enabled),
+            } as ProjectRecord;
+        }
+
+        const settings = await this.getUserSettings(userId);
+        const branding = extractSiteBranding(settings.wp_base_url || '');
+        const projectName = branding.siteName && branding.siteName !== 'My Site' ? branding.siteName : 'Primary Website';
+
+        const newProjectId = uuid();
+        const defaultProject: ProjectRecord = {
+            id: newProjectId,
+            user_id: userId,
+            name: projectName,
+            wp_base_url: settings.wp_base_url || '',
+            wp_api_user: settings.wp_api_user || '',
+            wp_app_password_encrypted: settings.wp_app_password_encrypted || '',
+            ai_provider: settings.ai_provider || 'gemini',
+            ai_api_key_encrypted: settings.ai_api_key_encrypted || '',
+            publish_posture: settings.publish_posture || 'always_draft',
+            daily_quota: settings.daily_quota || 1,
+            cron_schedule: settings.cron_schedule || '0 6 * * *',
+            cron_timezone: settings.cron_timezone || 'Asia/Kolkata',
+            is_automation_enabled: settings.is_automation_enabled || false,
+            last_run_at: settings.last_run_at || null,
+            is_default: true,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+        };
+
+        if (this.isSupabase && this.supabase) {
+            try {
+                await this.supabase.from('projects').insert(defaultProject);
+            } catch (err: any) {
+                logger.warn('ensureDefaultProject: Supabase insert failed', { error: err?.message });
+            }
+        }
+
+        this.sqliteDb!
+            .prepare(`
+                INSERT INTO projects (
+                    id, user_id, name, wp_base_url, wp_api_user, wp_app_password_encrypted,
+                    ai_provider, ai_api_key_encrypted, publish_posture, daily_quota,
+                    cron_schedule, cron_timezone, is_automation_enabled, last_run_at, is_default,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'))
+            `)
+            .run(
+                newProjectId,
+                userId,
+                projectName,
+                defaultProject.wp_base_url,
+                defaultProject.wp_api_user,
+                defaultProject.wp_app_password_encrypted,
+                defaultProject.ai_provider,
+                defaultProject.ai_api_key_encrypted,
+                defaultProject.publish_posture,
+                defaultProject.daily_quota,
+                defaultProject.cron_schedule,
+                defaultProject.cron_timezone,
+                defaultProject.is_automation_enabled ? 1 : 0,
+                defaultProject.last_run_at
+            );
+
+        this.sqliteDb!.prepare("UPDATE keywords SET project_id = ? WHERE user_id = ? AND (project_id IS NULL OR project_id = '')").run(newProjectId, userId);
+        this.sqliteDb!.prepare("UPDATE user_prompts SET project_id = ? WHERE user_id = ? AND (project_id IS NULL OR project_id = '')").run(newProjectId, userId);
+        this.sqliteDb!.prepare("UPDATE pipeline_runs SET project_id = ? WHERE user_id = ? AND (project_id IS NULL OR project_id = '')").run(newProjectId, userId);
+
+        return defaultProject;
+    }
+
+    async getProject(userId: string, projectId: string): Promise<ProjectRecord | null> {
+        if (!projectId) return null;
+
+        if (this.isSupabase && this.supabase) {
+            const { data } = await this.supabase
+                .from('projects')
+                .select('*')
+                .eq('id', projectId)
+                .eq('user_id', userId)
+                .maybeSingle();
+
+            if (data) return data as ProjectRecord;
+        }
+
+        const row = this.sqliteDb!
+            .prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?')
+            .get(projectId, userId) as any;
+
+        if (!row) return null;
+        return {
+            ...row,
+            is_default: Boolean(row.is_default),
+            is_automation_enabled: Boolean(row.is_automation_enabled),
+        } as ProjectRecord;
+    }
+
+    async getEffectiveProject(userId: string, projectId?: string | null): Promise<ProjectRecord> {
+        if (projectId) {
+            const found = await this.getProject(userId, projectId);
+            if (found) return found;
+        }
+
+        const projects = await this.getProjects(userId);
+        const defaultProj = projects.find((p) => p.is_default) || projects[0];
+        if (defaultProj) return defaultProj;
+
+        return await this.ensureDefaultProject(userId);
+    }
+
+    async createProject(userId: string, data: Partial<ProjectRecord>): Promise<ProjectRecord> {
+        const profile = await this.getProfile(userId);
+        if (!profile) throw new Error('User not found');
+
+        const existingProjects = await this.getProjects(userId);
+        const currentCount = existingProjects.length;
+
+        const plan = PLANS.find((p) => p.id === profile.subscription_tier) || PLANS[0];
+        const maxProjects = plan.maxProjects || 1;
+
+        if (currentCount >= maxProjects) {
+            const isFreeOrStarter = profile.subscription_tier === 'free' || profile.subscription_tier === 'starter';
+            const upgradeMsg = isFreeOrStarter
+                ? `Your current ${plan.name} plan allows up to ${maxProjects} website project. Upgrade to Pro (up to 5 projects) or Agency (up to 25 projects) to manage multiple websites.`
+                : `You have reached the maximum limit of ${maxProjects} projects for your ${plan.name} plan. Upgrade to Agency for up to 25 projects.`;
+            throw new Error(upgradeMsg);
+        }
+
+        const id = uuid();
+        const cleanName = (data.name || '').trim() || `Website ${currentCount + 1}`;
+        const isDefault = currentCount === 0 || Boolean(data.is_default);
+
+        if (isDefault && currentCount > 0) {
+            await this.unsetDefaultProjects(userId);
+        }
+
+        const rawWpPass = data.wp_app_password_encrypted ?? (data as any).wp_app_password ?? (data as any).wp_password ?? (data as any).password;
+        const cleanWpPass = rawWpPass ? String(rawWpPass).trim() : '';
+
+        const rawAiKey = data.ai_api_key_encrypted ?? (data as any).ai_api_key ?? (data as any).ai_key;
+        const cleanAiKey = rawAiKey ? String(rawAiKey).trim() : '';
+
+        const project: ProjectRecord = {
+            id,
+            user_id: userId,
+            name: cleanName,
+            wp_base_url: (data.wp_base_url || '').trim(),
+            wp_api_user: (data.wp_api_user || '').trim(),
+            wp_app_password_encrypted: cleanWpPass,
+            ai_provider: data.ai_provider || 'gemini',
+            ai_api_key_encrypted: cleanAiKey,
+            publish_posture: data.publish_posture || 'always_draft',
+            daily_quota: data.daily_quota !== undefined ? Number(data.daily_quota) : 1,
+            cron_schedule: data.cron_schedule || '0 6 * * *',
+            cron_timezone: data.cron_timezone || 'Asia/Kolkata',
+            is_automation_enabled: Boolean(data.is_automation_enabled),
+            last_run_at: null,
+            is_default: isDefault,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+        };
+
+        if (this.isSupabase && this.supabase) {
+            try {
+                await this.supabase.from('projects').insert(project);
+            } catch (err: any) {
+                logger.warn('createProject: Supabase insert failed', { error: err?.message });
+            }
+        }
+
+        this.sqliteDb!
+            .prepare(`
+                INSERT INTO projects (
+                    id, user_id, name, wp_base_url, wp_api_user, wp_app_password_encrypted,
+                    ai_provider, ai_api_key_encrypted, publish_posture, daily_quota,
+                    cron_schedule, cron_timezone, is_automation_enabled, last_run_at, is_default,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+            `)
+            .run(
+                id,
+                userId,
+                cleanName,
+                project.wp_base_url,
+                project.wp_api_user,
+                project.wp_app_password_encrypted,
+                project.ai_provider,
+                project.ai_api_key_encrypted,
+                project.publish_posture,
+                project.daily_quota,
+                project.cron_schedule,
+                project.cron_timezone,
+                project.is_automation_enabled ? 1 : 0,
+                null,
+                isDefault ? 1 : 0
+            );
+
+        await this.initProjectPrompts(userId, id);
+
+        if (isDefault) {
+            await this.syncProjectToUserSettings(project);
+        }
+
+        return project;
+    }
+
+    async updateProject(userId: string, projectId: string, data: Partial<ProjectRecord> & Record<string, any>): Promise<ProjectRecord> {
+        const existing = await this.getProject(userId, projectId);
+        if (!existing) throw new Error('Project not found');
+
+        const isDefault = data.is_default !== undefined ? Boolean(data.is_default) : existing.is_default;
+        if (data.is_default && !existing.is_default) {
+            await this.unsetDefaultProjects(userId, projectId);
+        }
+
+        const updated: ProjectRecord = {
+            ...existing,
+            ...data,
+            id: projectId,
+            user_id: userId,
+            is_default: isDefault,
+            updated_at: new Date().toISOString(),
+        };
+
+        if (data.name !== undefined) updated.name = String(data.name).trim();
+        if (data.wp_base_url !== undefined) updated.wp_base_url = String(data.wp_base_url).trim();
+        if (data.wp_api_user !== undefined) updated.wp_api_user = String(data.wp_api_user).trim();
+        const rawUpdatePass = data.wp_app_password_encrypted ?? (data as any).wp_app_password ?? (data as any).wp_password;
+        if (rawUpdatePass !== undefined) updated.wp_app_password_encrypted = String(rawUpdatePass).trim();
+        if (data.ai_provider !== undefined) updated.ai_provider = data.ai_provider;
+        const rawUpdateAiKey = data.ai_api_key_encrypted ?? (data as any).ai_api_key ?? (data as any).ai_key;
+        if (rawUpdateAiKey !== undefined) updated.ai_api_key_encrypted = String(rawUpdateAiKey).trim();
+        if (data.publish_posture !== undefined) updated.publish_posture = data.publish_posture;
+        if (data.daily_quota !== undefined) updated.daily_quota = Number(data.daily_quota);
+        if (data.cron_schedule !== undefined) updated.cron_schedule = data.cron_schedule;
+        if (data.cron_timezone !== undefined) updated.cron_timezone = data.cron_timezone;
+        if (data.is_automation_enabled !== undefined) updated.is_automation_enabled = Boolean(data.is_automation_enabled);
+
+        if (this.isSupabase && this.supabase) {
+            try {
+                const supabasePayload = {
+                    name: updated.name,
+                    wp_base_url: updated.wp_base_url,
+                    wp_api_user: updated.wp_api_user,
+                    wp_app_password_encrypted: updated.wp_app_password_encrypted,
+                    ai_provider: updated.ai_provider,
+                    ai_api_key_encrypted: updated.ai_api_key_encrypted,
+                    publish_posture: updated.publish_posture,
+                    daily_quota: updated.daily_quota,
+                    cron_schedule: updated.cron_schedule,
+                    cron_timezone: updated.cron_timezone,
+                    is_automation_enabled: updated.is_automation_enabled,
+                    is_default: updated.is_default,
+                    last_run_at: updated.last_run_at,
+                    updated_at: updated.updated_at,
+                };
+                const { error: sbErr } = await this.supabase
+                    .from('projects')
+                    .update(supabasePayload)
+                    .eq('id', projectId)
+                    .eq('user_id', userId);
+                if (sbErr) {
+                    logger.warn('updateProject: Supabase update error', { error: sbErr.message });
+                }
+            } catch (err: any) {
+                logger.warn('updateProject: Supabase update failed', { error: err?.message });
+            }
+        }
+
+        this.sqliteDb!
+            .prepare(`
+                UPDATE projects SET
+                    name = ?, wp_base_url = ?, wp_api_user = ?, wp_app_password_encrypted = ?,
+                    ai_provider = ?, ai_api_key_encrypted = ?, publish_posture = ?,
+                    daily_quota = ?, cron_schedule = ?, cron_timezone = ?, is_automation_enabled = ?,
+                    is_default = ?, updated_at = datetime('now')
+                WHERE id = ? AND user_id = ?
+            `)
+            .run(
+                updated.name,
+                updated.wp_base_url,
+                updated.wp_api_user,
+                updated.wp_app_password_encrypted,
+                updated.ai_provider,
+                updated.ai_api_key_encrypted,
+                updated.publish_posture,
+                updated.daily_quota,
+                updated.cron_schedule,
+                updated.cron_timezone,
+                updated.is_automation_enabled ? 1 : 0,
+                updated.is_default ? 1 : 0,
+                projectId,
+                userId
+            );
+
+        if (updated.is_default) {
+            await this.syncProjectToUserSettings(updated);
+        }
+
+        return updated;
+    }
+
+    async deleteProject(userId: string, projectId: string): Promise<void> {
+        const projects = await this.getProjects(userId);
+        if (projects.length <= 1) {
+            throw new Error('Cannot delete your only project. Every account must have at least one project.');
+        }
+
+        const target = projects.find((p) => p.id === projectId);
+        if (!target) throw new Error('Project not found');
+
+        if (target.is_default) {
+            const nextDefault = projects.find((p) => p.id !== projectId);
+            if (nextDefault) {
+                await this.setDefaultProject(userId, nextDefault.id);
+            }
+        }
+
+        if (this.isSupabase && this.supabase) {
+            await Promise.all([
+                this.supabase.from('keywords').delete().eq('project_id', projectId).eq('user_id', userId),
+                this.supabase.from('user_prompts').delete().eq('project_id', projectId).eq('user_id', userId),
+                this.supabase.from('pipeline_runs').delete().eq('project_id', projectId).eq('user_id', userId),
+                this.supabase.from('projects').delete().eq('id', projectId).eq('user_id', userId),
+            ]);
+        }
+
+        if (this.sqliteDb) {
+            this.sqliteDb.transaction(() => {
+                this.sqliteDb!.prepare('DELETE FROM keywords WHERE project_id = ? AND user_id = ?').run(projectId, userId);
+                this.sqliteDb!.prepare('DELETE FROM user_prompts WHERE project_id = ? AND user_id = ?').run(projectId, userId);
+                this.sqliteDb!.prepare('DELETE FROM pipeline_runs WHERE project_id = ? AND user_id = ?').run(projectId, userId);
+                this.sqliteDb!.prepare('DELETE FROM projects WHERE id = ? AND user_id = ?').run(projectId, userId);
+            })();
+        }
+    }
+
+    async setDefaultProject(userId: string, projectId: string): Promise<void> {
+        const project = await this.getProject(userId, projectId);
+        if (!project) throw new Error('Project not found');
+
+        await this.unsetDefaultProjects(userId, projectId);
+
+        if (this.isSupabase && this.supabase) {
+            await this.supabase.from('projects').update({ is_default: true }).eq('id', projectId).eq('user_id', userId);
+        }
+
+        this.sqliteDb!.prepare("UPDATE projects SET is_default = 1, updated_at = datetime('now') WHERE id = ? AND user_id = ?").run(projectId, userId);
+
+        await this.syncProjectToUserSettings({ ...project, is_default: true });
+    }
+
+    private async unsetDefaultProjects(userId: string, excludeId?: string): Promise<void> {
+        if (this.isSupabase && this.supabase) {
+            let query = this.supabase.from('projects').update({ is_default: false }).eq('user_id', userId);
+            if (excludeId) query = query.neq('id', excludeId);
+            await query;
+        }
+
+        if (excludeId) {
+            this.sqliteDb!.prepare("UPDATE projects SET is_default = 0, updated_at = datetime('now') WHERE user_id = ? AND id != ?").run(userId, excludeId);
+        } else {
+            this.sqliteDb!.prepare("UPDATE projects SET is_default = 0, updated_at = datetime('now') WHERE user_id = ?").run(userId);
+        }
+    }
+
+    async syncProjectToUserSettings(projectOrId: ProjectRecord | string, userId?: string): Promise<void> {
+        let project: ProjectRecord | null = null;
+        if (typeof projectOrId === 'string') {
+            if (!userId) return;
+            project = await this.getProject(userId, projectOrId);
+        } else {
+            project = projectOrId;
+        }
+        if (!project) return;
+        await this.updateUserSettings(project.user_id, {
+            wp_base_url: project.wp_base_url,
+            wp_api_user: project.wp_api_user,
+            wp_app_password_encrypted: project.wp_app_password_encrypted,
+            ai_provider: project.ai_provider,
+            ai_api_key_encrypted: project.ai_api_key_encrypted,
+            publish_posture: project.publish_posture,
+            daily_quota: project.daily_quota,
+            cron_schedule: project.cron_schedule,
+            cron_timezone: project.cron_timezone,
+            is_automation_enabled: project.is_automation_enabled,
+        });
+    }
+
+    private async initProjectPrompts(userId: string, projectId: string): Promise<void> {
+        const globalTemplates = await this.getGlobalTemplates();
+        if (!globalTemplates || globalTemplates.length === 0) return;
+
+        for (const tmpl of globalTemplates) {
+            const promptId = uuid();
+            if (this.sqliteDb) {
+                this.sqliteDb
+                    .prepare(`
+                        INSERT OR IGNORE INTO user_prompts (id, user_id, project_id, stage_key, system_prompt, user_prompt, is_customized, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, 0, datetime('now'))
+                    `)
+                    .run(promptId, userId, projectId, tmpl.stage_key, tmpl.system_prompt, tmpl.user_prompt);
+            }
+            if (this.isSupabase && this.supabase) {
+                try {
+                    await this.supabase.from('user_prompts').insert({
+                        id: promptId,
+                        user_id: userId,
+                        project_id: projectId,
+                        stage_key: tmpl.stage_key,
+                        system_prompt: tmpl.system_prompt,
+                        user_prompt: tmpl.user_prompt,
+                        is_customized: false,
+                    });
+                } catch {
+                    // Ignore duplicate key error on prompt init
+                }
+            }
+        }
+    }
+
     // ── USER SETTINGS ───────────────────────────────────────────────
 
     async getUserSettings(userId: string): Promise<UserSettings> {
@@ -906,8 +1488,30 @@ export class TenantStore {
             );
     }
 
-    async getActiveAutomatedUserSettings(): Promise<Array<{ settings: UserSettings; profile: UserProfile }>> {
+    async getActiveAutomatedUserSettings(): Promise<Array<{ settings: UserSettings & { project_id?: string; project_name?: string }; profile: UserProfile }>> {
         if (this.isSupabase && this.supabase) {
+            // First check projects table
+            const { data: projectList } = await this.supabase
+                .from('projects')
+                .select('*')
+                .eq('is_automation_enabled', true);
+
+            if (projectList && projectList.length > 0) {
+                const results: Array<{ settings: UserSettings & { project_id?: string; project_name?: string }; profile: UserProfile }> = [];
+                for (const p of projectList) {
+                    const { data: profile } = await this.supabase.from('profiles').select('*').eq('id', p.user_id).single();
+                    if (profile && !profile.is_suspended) {
+                        const synced = await this.syncSubscriptionExpiry(profile as UserProfile);
+                        results.push({
+                            settings: { ...p, project_id: p.id, project_name: p.name } as any,
+                            profile: synced,
+                        });
+                    }
+                }
+                return results;
+            }
+
+            // Fallback to user_settings
             const { data: settingsList } = await this.supabase
                 .from('user_settings')
                 .select('*')
@@ -915,7 +1519,7 @@ export class TenantStore {
 
             if (!settingsList || settingsList.length === 0) return [];
 
-            const results: Array<{ settings: UserSettings; profile: UserProfile }> = [];
+            const results: Array<{ settings: UserSettings & { project_id?: string; project_name?: string }; profile: UserProfile }> = [];
             for (const s of settingsList) {
                 const { data: profile } = await this.supabase
                     .from('profiles')
@@ -933,6 +1537,64 @@ export class TenantStore {
             return results;
         }
 
+        // SQLite: Check projects table first
+        const projectRows = this.sqliteDb!
+            .prepare(`
+                SELECT 
+                    pj.id as pj_id, pj.user_id as pj_user_id, pj.name as pj_name, pj.wp_base_url, pj.wp_api_user, pj.wp_app_password_encrypted,
+                    pj.ai_provider, pj.ai_api_key_encrypted, pj.publish_posture, pj.daily_quota, pj.cron_schedule,
+                    pj.cron_timezone, pj.is_automation_enabled, pj.last_run_at,
+                    p.id as p_id, p.email, p.full_name, p.role, p.subscription_tier, p.subscription_status,
+                    p.monthly_quota, p.used_this_month, p.quota_resets_at, p.is_suspended, p.created_at as p_created_at
+                FROM projects pj
+                JOIN profiles p ON pj.user_id = p.id
+                WHERE pj.is_automation_enabled = 1 AND p.is_suspended = 0
+            `)
+            .all() as any[];
+
+        if (projectRows.length > 0) {
+            const items = projectRows.map((r) => ({
+                settings: {
+                    id: r.pj_id,
+                    project_id: r.pj_id,
+                    project_name: r.pj_name,
+                    user_id: r.pj_user_id,
+                    wp_base_url: r.wp_base_url || '',
+                    wp_api_user: r.wp_api_user || '',
+                    wp_app_password_encrypted: r.wp_app_password_encrypted || '',
+                    ai_provider: r.ai_provider || 'gemini',
+                    ai_api_key_encrypted: r.ai_api_key_encrypted || '',
+                    publish_posture: r.publish_posture || 'always_draft',
+                    daily_quota: r.daily_quota || 1,
+                    cron_schedule: r.cron_schedule || '0 6 * * *',
+                    cron_timezone: r.cron_timezone || 'Asia/Kolkata',
+                    is_automation_enabled: Boolean(r.is_automation_enabled),
+                    last_run_at: r.last_run_at || null,
+                },
+                profile: {
+                    id: r.p_id,
+                    email: r.email,
+                    full_name: r.full_name,
+                    role: r.role,
+                    subscription_tier: r.subscription_tier,
+                    subscription_status: r.subscription_status,
+                    monthly_quota: r.monthly_quota,
+                    used_this_month: r.used_this_month,
+                    quota_resets_at: r.quota_resets_at,
+                    is_suspended: Boolean(r.is_suspended),
+                    created_at: r.p_created_at,
+                },
+            }));
+
+            const syncedItems: Array<{ settings: UserSettings & { project_id?: string; project_name?: string }; profile: UserProfile }> = [];
+            for (const item of items) {
+                const syncedProfile = await this.syncSubscriptionExpiry(item.profile as UserProfile);
+                syncedItems.push({ settings: item.settings as any, profile: syncedProfile });
+            }
+            return syncedItems;
+        }
+
+        // SQLite fallback to user_settings
         const rows = this.sqliteDb!
             .prepare(`
                 SELECT 
@@ -978,10 +1640,10 @@ export class TenantStore {
             },
         }));
 
-        const syncedItems: Array<{ settings: UserSettings; profile: UserProfile }> = [];
+        const syncedItems: Array<{ settings: UserSettings & { project_id?: string; project_name?: string }; profile: UserProfile }> = [];
         for (const item of items) {
             const syncedProfile = await this.syncSubscriptionExpiry(item.profile as UserProfile);
-            syncedItems.push({ settings: item.settings as UserSettings, profile: syncedProfile });
+            syncedItems.push({ settings: item.settings as any, profile: syncedProfile });
         }
         return syncedItems;
     }
@@ -990,7 +1652,7 @@ export class TenantStore {
 
     async getKeywords(
         userId: string,
-        options: { status?: string; search?: string; cluster?: string; funnel_stage?: string; limit?: number; offset?: number } = {}
+        options: { projectId?: string; status?: string; search?: string; cluster?: string; funnel_stage?: string; limit?: number; offset?: number } = {}
     ): Promise<{ items: KeywordRecord[]; total: number }> {
         if (this.isSupabase && this.supabase) {
             let query = this.supabase
@@ -998,6 +1660,9 @@ export class TenantStore {
                 .select('*', { count: 'exact' })
                 .eq('user_id', userId);
 
+            if (options.projectId) {
+                query = query.eq('project_id', options.projectId);
+            }
             if (options.status && options.status !== 'all') {
                 query = query.eq('status', options.status);
             }
@@ -1031,6 +1696,13 @@ export class TenantStore {
         let countSql = 'SELECT count(*) as count FROM keywords WHERE user_id = ?';
         const params: any[] = [userId];
         const countParams: any[] = [userId];
+
+        if (options.projectId) {
+            sql += ' AND project_id = ?';
+            countSql += ' AND project_id = ?';
+            params.push(options.projectId);
+            countParams.push(options.projectId);
+        }
 
         if (options.status && options.status !== 'all') {
             sql += ' AND status = ?';
@@ -1073,7 +1745,13 @@ export class TenantStore {
         return { items, total };
     }
 
-    async addKeyword(userId: string, item: Partial<KeywordRecord>): Promise<KeywordRecord> {
+    async addKeyword(userId: string, item: Partial<KeywordRecord> & { projectId?: string }): Promise<KeywordRecord> {
+        let projectId = item.project_id || item.projectId;
+        if (!projectId) {
+            const eff = await this.getEffectiveProject(userId);
+            projectId = eff.id;
+        }
+
         const rowOrder = item.row_order !== undefined && item.row_order !== null ? Number(item.row_order) : 1;
         const priority = item.priority !== undefined && item.priority !== null ? Number(item.priority) : 1;
         const phase = item.phase !== undefined && item.phase !== null ? Number(item.phase) : null;
@@ -1082,6 +1760,7 @@ export class TenantStore {
         if (this.isSupabase && this.supabase) {
             const fullPayload: Record<string, any> = {
                 user_id: userId,
+                project_id: projectId,
                 row_order: rowOrder,
                 keyword: item.keyword?.trim() || '',
                 content_type: item.content_type || 'BlogPost',
@@ -1122,6 +1801,7 @@ export class TenantStore {
 
                 const baselinePayload = {
                     user_id: userId,
+                    project_id: projectId,
                     row_order: rowOrder,
                     keyword: item.keyword?.trim() || '',
                     content_type: item.content_type || 'BlogPost',
@@ -1156,16 +1836,17 @@ export class TenantStore {
         this.sqliteDb!
             .prepare(`
             INSERT INTO keywords (
-                id, user_id, row_order, keyword, content_type, blogpost_subtype, review_subtype,
+                id, user_id, project_id, row_order, keyword, content_type, blogpost_subtype, review_subtype,
                 cluster, funnel_stage, local_modifier, class_hint, priority, notes, phase,
                 planned_month, planned_week, canonical_category, suggested_tags,
                 cannibalization_group, local_data_required, pass_risk, status
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `)
             .run(
                 id,
                 userId,
+                projectId,
                 rowOrder,
                 item.keyword?.trim() || '',
                 item.content_type || 'BlogPost',
@@ -1191,12 +1872,19 @@ export class TenantStore {
         return this.sqliteDb!.prepare('SELECT * FROM keywords WHERE id = ?').get(id) as KeywordRecord;
     }
 
-    async bulkAddKeywords(userId: string, keywords: Array<Partial<KeywordRecord>>): Promise<number> {
+    async bulkAddKeywords(userId: string, keywords: Array<Partial<KeywordRecord>>, targetProjectId?: string): Promise<number> {
+        let projectId = targetProjectId;
+        if (!projectId) {
+            const eff = await this.getEffectiveProject(userId);
+            projectId = eff.id;
+        }
+
         if (this.isSupabase && this.supabase) {
             const rows = keywords
                 .filter((k) => k.keyword && k.keyword.trim())
                 .map((k, index) => ({
                     user_id: userId,
+                    project_id: k.project_id || projectId,
                     row_order: k.row_order !== undefined && k.row_order !== null ? Number(k.row_order) : index + 1,
                     keyword: k.keyword!.trim(),
                     content_type: k.content_type || 'BlogPost',
@@ -1227,6 +1915,7 @@ export class TenantStore {
                 logger.warn('bulkAddKeywords: Supabase schema cache missing new columns — retrying with baseline columns');
                 const baselineRows = rows.map((r) => ({
                     user_id: r.user_id,
+                    project_id: r.project_id,
                     row_order: r.row_order,
                     keyword: r.keyword,
                     content_type: r.content_type,
@@ -1249,12 +1938,12 @@ export class TenantStore {
 
         const insertStmt = this.sqliteDb!.prepare(`
             INSERT INTO keywords (
-                id, user_id, row_order, keyword, content_type, blogpost_subtype, review_subtype,
+                id, user_id, project_id, row_order, keyword, content_type, blogpost_subtype, review_subtype,
                 cluster, funnel_stage, local_modifier, class_hint, priority, notes, phase,
                 planned_month, planned_week, canonical_category, suggested_tags,
                 cannibalization_group, local_data_required, pass_risk, status
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
 
         let count = 0;
@@ -1264,6 +1953,7 @@ export class TenantStore {
                 insertStmt.run(
                     uuid(),
                     userId,
+                    item.project_id || projectId,
                     item.row_order !== undefined && item.row_order !== null ? Number(item.row_order) : count + 1,
                     item.keyword.trim(),
                     item.content_type || 'BlogPost',
@@ -1349,26 +2039,56 @@ export class TenantStore {
 
     // ── PROMPT STUDIO ───────────────────────────────────────────────
 
-    async getUserPrompts(userId: string): Promise<UserPromptRecord[]> {
+    async getUserPrompts(userId: string, projectId?: string): Promise<UserPromptRecord[]> {
+        const effectiveProject = await this.getEffectiveProject(userId, projectId);
+        const targetProjId = effectiveProject.id;
+
         if (this.isSupabase && this.supabase) {
             const { data } = await this.supabase
                 .from('user_prompts')
                 .select('*')
                 .eq('user_id', userId)
+                .eq('project_id', targetProjId)
                 .order('stage_key', { ascending: true });
-            return (data || []) as UserPromptRecord[];
+
+            if (data && data.length > 0) {
+                return data as UserPromptRecord[];
+            }
+
+            await this.initProjectPrompts(userId, targetProjId);
+            const { data: seeded } = await this.supabase
+                .from('user_prompts')
+                .select('*')
+                .eq('user_id', userId)
+                .eq('project_id', targetProjId)
+                .order('stage_key', { ascending: true });
+            if (seeded && seeded.length > 0) return seeded as UserPromptRecord[];
         }
 
-        const rows = this.sqliteDb!
-            .prepare('SELECT * FROM user_prompts WHERE user_id = ? ORDER BY stage_key ASC')
-            .all(userId) as any[];
+        let rows = this.sqliteDb!
+            .prepare('SELECT * FROM user_prompts WHERE user_id = ? AND project_id = ? ORDER BY stage_key ASC')
+            .all(userId, targetProjId) as any[];
+
+        if (rows.length === 0) {
+            await this.initProjectPrompts(userId, targetProjId);
+            rows = this.sqliteDb!
+                .prepare('SELECT * FROM user_prompts WHERE user_id = ? AND project_id = ? ORDER BY stage_key ASC')
+                .all(userId, targetProjId) as any[];
+        }
+
+        if (rows.length === 0) {
+            rows = this.sqliteDb!
+                .prepare('SELECT * FROM user_prompts WHERE user_id = ? ORDER BY stage_key ASC')
+                .all(userId) as any[];
+        }
+
         return rows.map((r) => ({ ...r, is_customized: Boolean(r.is_customized) }));
     }
 
-    async getUserCustomPromptsMap(userId: string): Promise<Record<string, { system?: string; user?: string }>> {
-        const userPrompts = await this.getUserPrompts(userId);
-        const settings = await this.getUserSettings(userId);
-        const branding = extractSiteBranding(settings?.wp_base_url);
+    async getUserCustomPromptsMap(userId: string, projectId?: string): Promise<Record<string, { system?: string; user?: string }>> {
+        const project = await this.getEffectiveProject(userId, projectId);
+        const userPrompts = await this.getUserPrompts(userId, project.id);
+        const branding = extractSiteBranding(project.wp_base_url || '');
 
         const promptMap: Record<string, { system?: string; user?: string }> = {};
         for (const p of userPrompts) {
@@ -1382,26 +2102,44 @@ export class TenantStore {
         return promptMap;
     }
 
-    async updateUserPrompt(userId: string, stageKey: string, systemPrompt: string, userPrompt: string): Promise<void> {
+    async updateUserPrompt(userId: string, stageKey: string, systemPrompt: string, userPrompt: string, projectId?: string): Promise<void> {
+        const project = await this.getEffectiveProject(userId, projectId);
+        const targetProjId = project.id;
+
         if (this.isSupabase && this.supabase) {
-            await this.supabase
+            const { error } = await this.supabase
                 .from('user_prompts')
-                .update({ system_prompt: systemPrompt, user_prompt: userPrompt, is_customized: true })
+                .update({ system_prompt: systemPrompt, user_prompt: userPrompt, is_customized: true, updated_at: new Date().toISOString() })
                 .eq('user_id', userId)
+                .eq('project_id', targetProjId)
                 .eq('stage_key', stageKey);
+            if (error) {
+                logger.warn('updateUserPrompt: Supabase update error', { error: error.message });
+            }
             return;
         }
 
-        this.sqliteDb!
+        const res = this.sqliteDb!
             .prepare(`
             UPDATE user_prompts 
             SET system_prompt = ?, user_prompt = ?, is_customized = 1, updated_at = datetime('now')
-            WHERE user_id = ? AND stage_key = ?
+            WHERE user_id = ? AND stage_key = ? AND project_id = ?
         `)
-            .run(systemPrompt, userPrompt, userId, stageKey);
+            .run(systemPrompt, userPrompt, userId, stageKey, targetProjId);
+
+        if (res.changes === 0) {
+            const promptId = uuid();
+            this.sqliteDb!.prepare(`
+                INSERT INTO user_prompts (id, user_id, project_id, stage_key, system_prompt, user_prompt, is_customized, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, 1, datetime('now'))
+            `).run(promptId, userId, targetProjId, stageKey, systemPrompt, userPrompt);
+        }
     }
 
-    async resetUserPromptToDefault(userId: string, stageKey: string): Promise<void> {
+    async resetUserPromptToDefault(userId: string, stageKey: string, projectId?: string): Promise<void> {
+        const project = await this.getEffectiveProject(userId, projectId);
+        const targetProjId = project.id;
+
         if (this.isSupabase && this.supabase) {
             const { data: tmpl } = await this.supabase
                 .from('global_prompt_templates')
@@ -1412,8 +2150,9 @@ export class TenantStore {
             if (tmpl) {
                 await this.supabase
                     .from('user_prompts')
-                    .update({ system_prompt: tmpl.system_prompt, user_prompt: tmpl.user_prompt, is_customized: false })
+                    .update({ system_prompt: tmpl.system_prompt, user_prompt: tmpl.user_prompt, is_customized: false, updated_at: new Date().toISOString() })
                     .eq('user_id', userId)
+                    .eq('project_id', targetProjId)
                     .eq('stage_key', stageKey);
             }
             return;
@@ -1428,9 +2167,9 @@ export class TenantStore {
             .prepare(`
             UPDATE user_prompts 
             SET system_prompt = ?, user_prompt = ?, is_customized = 0, updated_at = datetime('now')
-            WHERE user_id = ? AND stage_key = ?
+            WHERE user_id = ? AND stage_key = ? AND project_id = ?
         `)
-            .run(tmpl.system_prompt, tmpl.user_prompt, userId, stageKey);
+            .run(tmpl.system_prompt, tmpl.user_prompt, userId, stageKey, targetProjId);
     }
 
     async getGlobalTemplates(): Promise<any[]> {
@@ -1659,6 +2398,7 @@ export class TenantStore {
 
     async recordPipelineRun(data: {
         userId: string;
+        projectId?: string | null;
         keywordId: string | null;
         keywordText: string;
         status: 'success' | 'failed' | 'cost_blocked';
@@ -1667,17 +2407,42 @@ export class TenantStore {
         durationSeconds: number;
         failReasons: string | null;
     }): Promise<void> {
+        let projectId = data.projectId;
+        if (!projectId) {
+            const eff = await this.getEffectiveProject(data.userId).catch(() => null);
+            projectId = eff?.id || null;
+        }
+
         if (this.isSupabase && this.supabase) {
-            await this.supabase.from('pipeline_runs').insert({
-                user_id: data.userId,
-                keyword_id: data.keywordId,
-                keyword_text: data.keywordText,
-                status: data.status,
-                wp_post_id: data.wpPostId,
-                wp_post_url: data.wpPostUrl,
-                duration_seconds: data.durationSeconds,
-                fail_reasons: data.failReasons,
-            });
+            try {
+                await this.supabase.from('pipeline_runs').insert({
+                    user_id: data.userId,
+                    project_id: projectId,
+                    keyword_id: data.keywordId,
+                    keyword_text: data.keywordText,
+                    status: data.status,
+                    wp_post_id: data.wpPostId,
+                    wp_post_url: data.wpPostUrl,
+                    duration_seconds: data.durationSeconds,
+                    fail_reasons: data.failReasons,
+                });
+            } catch {
+                // Fallback without project_id if schema cache hasn't reloaded
+                try {
+                    await this.supabase.from('pipeline_runs').insert({
+                        user_id: data.userId,
+                        keyword_id: data.keywordId,
+                        keyword_text: data.keywordText,
+                        status: data.status,
+                        wp_post_id: data.wpPostId,
+                        wp_post_url: data.wpPostUrl,
+                        duration_seconds: data.durationSeconds,
+                        fail_reasons: data.failReasons,
+                    });
+                } catch {
+                    // Ignore
+                }
+            }
 
             if (data.status === 'success') {
                 const { data: user } = await this.supabase.from('profiles').select('used_this_month').eq('id', data.userId).single();
@@ -1691,25 +2456,31 @@ export class TenantStore {
         const id = uuid();
         this.sqliteDb!
             .prepare(`
-            INSERT INTO pipeline_runs (id, user_id, keyword_id, keyword_text, status, wp_post_id, wp_post_url, duration_seconds, fail_reasons)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO pipeline_runs (id, user_id, project_id, keyword_id, keyword_text, status, wp_post_id, wp_post_url, duration_seconds, fail_reasons)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `)
-            .run(id, data.userId, data.keywordId, data.keywordText, data.status, data.wpPostId, data.wpPostUrl, data.durationSeconds, data.failReasons);
+            .run(id, data.userId, projectId, data.keywordId, data.keywordText, data.status, data.wpPostId, data.wpPostUrl, data.durationSeconds, data.failReasons);
 
         if (data.status === 'success') {
             this.sqliteDb!.prepare('UPDATE profiles SET used_this_month = used_this_month + 1 WHERE id = ?').run(data.userId);
         }
     }
 
-    async getUserPipelineRuns(userId: string, limit: number = 20): Promise<PipelineRunRecord[]> {
-        const settings = await this.getUserSettings(userId).catch(() => null);
-        const isAlwaysDraft = settings?.publish_posture === 'always_draft';
+    async getUserPipelineRuns(userId: string, limit: number = 20, projectId?: string): Promise<PipelineRunRecord[]> {
+        const project = await this.getEffectiveProject(userId, projectId).catch(() => null);
+        const isAlwaysDraft = project?.publish_posture === 'always_draft';
 
         if (this.isSupabase && this.supabase) {
-            const { data } = await this.supabase
+            let query = this.supabase
                 .from('pipeline_runs')
                 .select('*, keywords:keyword_id ( status )')
-                .eq('user_id', userId)
+                .eq('user_id', userId);
+
+            if (projectId) {
+                query = query.eq('project_id', projectId);
+            }
+
+            const { data } = await query
                 .order('created_at', { ascending: false })
                 .limit(limit);
 
@@ -1728,6 +2499,7 @@ export class TenantStore {
                 return {
                     id: r.id,
                     user_id: r.user_id,
+                    project_id: r.project_id,
                     keyword_id: r.keyword_id,
                     keyword_text: r.keyword_text,
                     status,
@@ -1740,16 +2512,23 @@ export class TenantStore {
             }) as PipelineRunRecord[];
         }
 
-        const rows = this.sqliteDb!
-            .prepare(`
-                SELECT r.*, k.status as kw_status 
-                FROM pipeline_runs r 
-                LEFT JOIN keywords k ON r.keyword_id = k.id 
-                WHERE r.user_id = ? 
-                ORDER BY r.created_at DESC 
-                LIMIT ?
-            `)
-            .all(userId, limit) as any[];
+        let sql = `
+            SELECT r.*, k.status as kw_status 
+            FROM pipeline_runs r 
+            LEFT JOIN keywords k ON r.keyword_id = k.id 
+            WHERE r.user_id = ? 
+        `;
+        const params: any[] = [userId];
+
+        if (projectId) {
+            sql += ' AND r.project_id = ? ';
+            params.push(projectId);
+        }
+
+        sql += ' ORDER BY r.created_at DESC LIMIT ? ';
+        params.push(limit);
+
+        const rows = this.sqliteDb!.prepare(sql).all(...params) as any[];
 
         return rows.map((r) => {
             let status = r.status;
@@ -1765,6 +2544,7 @@ export class TenantStore {
             return {
                 id: r.id,
                 user_id: r.user_id,
+                project_id: r.project_id,
                 keyword_id: r.keyword_id,
                 keyword_text: r.keyword_text,
                 status,

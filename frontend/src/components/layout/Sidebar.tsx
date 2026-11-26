@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
 import { apiFetch } from "@/lib/api";
+import { ProjectSwitcher } from "./ProjectSwitcher";
 import {
   Zap,
   LayoutDashboard,
@@ -83,6 +84,11 @@ export function Sidebar({ isOpen = false, onClose, className = "" }: SidebarProp
               <X className="w-5 h-5" />
             </button>
           )}
+        </div>
+
+        {/* Multi-Project Switcher */}
+        <div className="border-b border-slate-800/80 bg-slate-950/20">
+          <ProjectSwitcher />
         </div>
 
         {/* Navigation Links */}

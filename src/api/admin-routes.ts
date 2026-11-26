@@ -7,6 +7,7 @@ import { Router, Request, Response } from 'express';
 import { requireAuth, requireAdmin } from './auth-routes';
 import { tenantStore } from '../services/tenant-store';
 import { cryptoService } from '../services/crypto-service';
+import { logger } from '../logger';
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth);
@@ -79,8 +80,74 @@ adminRouter.get('/metrics', async (_req: Request, res: Response) => {
 
 adminRouter.get('/users', async (_req: Request, res: Response) => {
     try {
-        const users = await tenantStore.getAllProfiles();
+        const users = await tenantStore.getAllProfilesWithDetails();
         res.json({ users });
+    } catch (err: any) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+adminRouter.delete('/users/:userId', async (req: Request, res: Response) => {
+    try {
+        const adminUser = (req as any).user;
+        const targetUserId = req.params.userId as string;
+
+        if (!targetUserId) {
+            res.status(400).json({ error: 'User ID is required' });
+            return;
+        }
+
+        if (adminUser?.id === targetUserId) {
+            res.status(400).json({ error: 'You cannot delete your own admin account.' });
+            return;
+        }
+
+        const targetUser = await tenantStore.getProfile(targetUserId);
+        if (!targetUser) {
+            res.status(404).json({ error: 'User not found' });
+            return;
+        }
+
+        await tenantStore.deleteUser(targetUserId);
+        logger.info('Admin deleted user permanently', {
+            adminId: adminUser?.id,
+            deletedUserId: targetUserId,
+            email: targetUser.email,
+        });
+        res.json({ ok: true, message: `User ${targetUser.email} has been permanently deleted.` });
+    } catch (err: any) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+adminRouter.post('/users/delete', async (req: Request, res: Response) => {
+    try {
+        const adminUser = (req as any).user;
+        const { userId } = req.body;
+
+        if (!userId) {
+            res.status(400).json({ error: 'User ID is required' });
+            return;
+        }
+
+        if (adminUser?.id === userId) {
+            res.status(400).json({ error: 'You cannot delete your own admin account.' });
+            return;
+        }
+
+        const targetUser = await tenantStore.getProfile(userId);
+        if (!targetUser) {
+            res.status(404).json({ error: 'User not found' });
+            return;
+        }
+
+        await tenantStore.deleteUser(userId);
+        logger.info('Admin deleted user permanently', {
+            adminId: adminUser?.id,
+            deletedUserId: userId,
+            email: targetUser.email,
+        });
+        res.json({ ok: true, message: `User ${targetUser.email} has been permanently deleted.` });
     } catch (err: any) {
         res.status(500).json({ error: err.message });
     }

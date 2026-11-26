@@ -335,6 +335,7 @@ export function AdminDashboardTab() {
               <TableRow className="bg-slate-50/50">
                 <TableHead className="font-semibold text-slate-700">User / Email</TableHead>
                 <TableHead className="font-semibold text-slate-700">Tier</TableHead>
+                <TableHead className="font-semibold text-slate-700">Status</TableHead>
                 <TableHead className="font-semibold text-slate-700">Quota</TableHead>
                 <TableHead className="font-semibold text-slate-700">Joined</TableHead>
               </TableRow>
@@ -342,42 +343,64 @@ export function AdminDashboardTab() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="py-6 text-center text-slate-400 text-xs">
+                  <TableCell colSpan={5} className="py-6 text-center text-slate-400 text-xs">
                     Loading tenants...
                   </TableCell>
                 </TableRow>
               ) : !data?.recentUsers || data.recentUsers.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="py-6 text-center text-slate-400 text-xs">
+                  <TableCell colSpan={5} className="py-6 text-center text-slate-400 text-xs">
                     No users registered yet.
                   </TableCell>
                 </TableRow>
               ) : (
-                data.recentUsers.map((user) => (
-                  <TableRow key={user.id} className="hover:bg-slate-50/80 transition text-xs">
-                    <TableCell className="font-medium text-slate-900">
-                      <div>{user.full_name || "User"}</div>
-                      <div className="text-[11px] text-slate-400 font-mono">{user.email}</div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={user.subscription_tier === "agency" ? "default" : user.subscription_tier === "pro" ? "secondary" : "outline"}
-                        className="capitalize font-semibold text-[10px]"
-                      >
-                        {user.subscription_tier || "free"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-slate-600 font-mono text-[11px]">
-                      {user.used_this_month || 0} / {user.monthly_quota || 30}
-                    </TableCell>
-                    <TableCell className="text-slate-400 text-[11px]">
-                      {new Date(user.created_at).toLocaleDateString([], {
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </TableCell>
-                  </TableRow>
-                ))
+                data.recentUsers.map((user) => {
+                  const isSuspended = Boolean(user.is_suspended);
+                  const isExpired = user.subscription_status === "expired";
+                  return (
+                    <TableRow key={user.id} className="hover:bg-slate-50/80 transition text-xs">
+                      <TableCell className="font-medium text-slate-900">
+                        <div className="font-bold">{user.full_name || "User"}</div>
+                        <div className="text-[11px] text-slate-400 font-mono">{user.email}</div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={user.subscription_tier === "agency" ? "default" : user.subscription_tier === "pro" ? "secondary" : "outline"}
+                          className="capitalize font-semibold text-[10px]"
+                        >
+                          {user.subscription_tier || "free"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {isSuspended ? (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">
+                            Suspended
+                          </span>
+                        ) : isExpired ? (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">
+                            Expired
+                          </span>
+                        ) : (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                            Active
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-slate-600 font-mono text-[11px]">
+                        {user.used_this_month || 0} / {user.monthly_quota || 30}
+                      </TableCell>
+                      <TableCell className="text-slate-500 text-[11px] whitespace-nowrap">
+                        <div className="font-medium text-slate-700">
+                          {new Date(user.created_at).toLocaleDateString([], {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
               )}
             </TableBody>
           </Table>

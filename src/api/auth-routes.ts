@@ -193,6 +193,90 @@ authRouter.get('/me', async (req: Request, res: Response) => {
     res.json({ user });
 });
 
+authRouter.get('/profile', requireAuth, async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const [settings, keywordsRes] = await Promise.all([
+            tenantStore.getUserSettings(user.id).catch(() => null),
+            tenantStore.getKeywords(user.id, { limit: 1000 }).catch(() => ({ items: [], total: 0 })),
+        ]);
+
+        const keywords = keywordsRes.items || [];
+        const publishedCount = keywords.filter((k) => k.status === 'published').length;
+        const plannedCount = keywords.filter((k) => k.status === 'planned').length;
+        const inProgressCount = keywords.filter((k) => k.status === 'in_progress').length;
+
+        res.json({
+            user,
+            settings: settings
+                ? {
+                      wp_base_url: settings.wp_base_url,
+                      wp_api_user: settings.wp_api_user,
+                      ai_provider: settings.ai_provider,
+                      publish_posture: settings.publish_posture,
+                      daily_quota: settings.daily_quota,
+                      cron_schedule: settings.cron_schedule,
+                      cron_timezone: settings.cron_timezone,
+                      is_automation_enabled: Boolean(settings.is_automation_enabled),
+                      last_run_at: settings.last_run_at,
+                  }
+                : null,
+            stats: {
+                total_keywords: keywordsRes.total || keywords.length,
+                published_keywords: publishedCount,
+                planned_keywords: plannedCount,
+                in_progress_keywords: inProgressCount,
+            },
+        });
+    } catch (err: any) {
+        res.status(500).json({ error: err.message || 'Failed to retrieve profile' });
+    }
+});
+
+authRouter.put('/profile', requireAuth, async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const { full_name, current_password, new_password } = req.body;
+
+        // 1. Update Full Name if provided
+        let updatedUser = user;
+        if (typeof full_name === 'string' && full_name.trim().length > 0) {
+            updatedUser = await tenantStore.updateUserProfile(user.id, { full_name: full_name.trim() });
+        }
+
+        // 2. Handle Password Change if requested
+        if (new_password) {
+            if (!current_password) {
+                res.status(400).json({ error: 'Current password is required to set a new password' });
+                return;
+            }
+
+            if (typeof new_password !== 'string' || new_password.length < 6) {
+                res.status(400).json({ error: 'New password must be at least 6 characters long' });
+                return;
+            }
+
+            // Verify current credentials
+            const verified = await tenantStore.validateCredentials(user.email, current_password);
+            if (!verified) {
+                res.status(400).json({ error: 'Current password is incorrect' });
+                return;
+            }
+
+            // Apply new password
+            await tenantStore.updateUserPasswordByEmail(user.email, new_password);
+        }
+
+        res.json({
+            ok: true,
+            message: 'Profile updated successfully',
+            user: updatedUser || user,
+        });
+    } catch (err: any) {
+        res.status(500).json({ error: err.message || 'Failed to update profile' });
+    }
+});
+
 authRouter.post('/logout', (req: Request, res: Response) => {
     const authHeader = req.headers.authorization;
     const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;

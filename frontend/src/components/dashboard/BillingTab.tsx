@@ -108,13 +108,22 @@ export function BillingTab() {
       year: "numeric",
     });
 
+    const isExplicitlyExpired =
+      effectiveProfile?.status === "expired" ||
+      effectiveProfile?.subscription_status === "expired";
+    const isExpired = isExplicitlyExpired || (diffDays <= 0 && currentTier !== "free");
+
     return {
       dateStr,
       diffDays,
-      isExpired: diffDays <= 0,
-      daysLeftText: diffDays > 0 ? `${diffDays} days remaining` : "Expired",
+      isExpired,
+      daysLeftText: isExpired
+        ? "Subscription Expired"
+        : diffDays > 0
+        ? `${diffDays} days remaining`
+        : "Renews today",
     };
-  }, [rawValidityDate]);
+  }, [rawValidityDate, effectiveProfile?.status, effectiveProfile?.subscription_status, currentTier]);
 
   const quotaTotal = effectiveProfile?.monthly_quota ?? effectiveProfile?.quota ?? (currentTier === "free" ? 3 : 30);
   const quotaUsed = effectiveProfile?.used_this_month ?? effectiveProfile?.usedThisMonth ?? 0;
@@ -258,9 +267,17 @@ export function BillingTab() {
             {validityInfo ? (
               <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                 <span className="flex items-center space-x-1.5 text-indigo-200 font-medium bg-white/10 px-3 py-1 rounded-full border border-white/10">
-                  <Calendar className="w-3.5 h-3.5 text-emerald-400" />
+                  <Calendar className={`w-3.5 h-3.5 ${validityInfo.isExpired ? "text-rose-400" : "text-emerald-400"}`} />
                   <span>
-                    Valid until: <strong className="text-white">{validityInfo.dateStr}</strong>
+                    {validityInfo.isExpired ? (
+                      <>
+                        Expired on: <strong className="text-white">{validityInfo.dateStr}</strong>
+                      </>
+                    ) : (
+                      <>
+                        Valid until: <strong className="text-white">{validityInfo.dateStr}</strong>
+                      </>
+                    )}
                   </span>
                 </span>
                 <span

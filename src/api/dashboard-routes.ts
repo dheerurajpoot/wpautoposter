@@ -580,7 +580,18 @@ dashboardRouter.post('/keywords/:id/run', async (req: Request, res: Response) =>
         const user = (req as any).user;
         const id = req.params.id as string;
         const profile = await tenantStore.getProfile(user.id);
-        if (!profile || profile.used_this_month >= profile.monthly_quota) {
+        if (!profile) {
+            res.status(404).json({ ok: false, error: 'User profile not found' });
+            return;
+        }
+        if (profile.subscription_status === 'expired') {
+            res.status(403).json({
+                ok: false,
+                error: 'Your subscription has expired. Please renew your plan on the Billing page to continue generating articles.',
+            });
+            return;
+        }
+        if (profile.used_this_month >= profile.monthly_quota) {
             res.status(403).json({
                 ok: false,
                 error: 'Monthly quota exhausted. Please upgrade your subscription plan.',
@@ -1355,7 +1366,18 @@ dashboardRouter.post(['/pipeline/run-now', '/run-now'], async (req: Request, res
     try {
         const user = (req as any).user;
         const profile = await tenantStore.getProfile(user.id);
-        if (!profile || profile.used_this_month >= profile.monthly_quota) {
+        if (!profile) {
+            res.status(404).json({ ok: false, error: 'User profile not found' });
+            return;
+        }
+        if (profile.subscription_status === 'expired') {
+            res.status(403).json({
+                ok: false,
+                error: 'Your subscription has expired. Please renew your plan on the Billing page to continue generating articles.',
+            });
+            return;
+        }
+        if (profile.used_this_month >= profile.monthly_quota) {
             res.status(403).json({
                 ok: false,
                 error: 'Monthly quota exhausted. Please upgrade your subscription plan to generate more posts.',

@@ -119,6 +119,22 @@ export interface PipelineRunRecord {
     created_at: string;
 }
 
+/**
+ * Calculates a rolling 1-month expiry date from the given date.
+ * If bought on the 20th of a month, it will be valid until the 20th of the next month.
+ * Handles edge cases like month-end days (e.g. Jan 31 -> Feb 28/29, Aug 31 -> Sep 30)
+ * by clamping to the last valid day of that next month.
+ */
+export function addOneMonth(from: Date = new Date()): Date {
+    const d = new Date(from.getTime());
+    const originalDate = d.getDate();
+    d.setMonth(d.getMonth() + 1);
+    if (d.getDate() !== originalDate) {
+        d.setDate(0);
+    }
+    return d;
+}
+
 export class TenantStore {
     public isSupabase: boolean = false;
     private supabase: SupabaseClient | null = null;
@@ -358,7 +374,7 @@ export class TenantStore {
     ): Promise<UserProfile> {
         const cleanEmail = email.toLowerCase().trim();
         const quota = tier === 'agency' ? 300 : tier === 'pro' ? 100 : tier === 'starter' ? 30 : 3;
-        const resetDate = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
+        const resetDate = addOneMonth().toISOString();
 
         if (this.isSupabase && this.supabase) {
             // 1. Create in Supabase Auth
@@ -493,21 +509,92 @@ export class TenantStore {
         return await this.getProfile(user.id);
     }
 
+    async syncSubscriptionExpiry(profile: UserProfile): Promise<UserProfile> {
+        if (!profile.quota_resets_at) return profile;
+
+        const resetTime = new Date(profile.quota_resets_at).getTime();
+        if (isNaN(resetTime)) return profile;
+
+        const now = Date.now();
+        if (now <= resetTime) {
+            return profile;
+        }
+
+        // Quota resets at date has passed!
+        if (profile.subscription_tier === 'free') {
+            // Free users roll over to a fresh 1-month cycle with reset quota
+            let nextReset = new Date(profile.quota_resets_at);
+            while (nextReset.getTime() <= now) {
+                nextReset = addOneMonth(nextReset);
+            }
+            const newResetIso = nextReset.toISOString();
+
+            if (this.isSupabase && this.supabase) {
+                await this.supabase
+                    .from('profiles')
+                    .update({
+                        used_this_month: 0,
+                        quota_resets_at: newResetIso,
+                        subscription_status: 'active',
+                    })
+                    .eq('id', profile.id);
+            } else if (this.sqliteDb) {
+                this.sqliteDb
+                    .prepare(
+                        `UPDATE profiles SET used_this_month = 0, quota_resets_at = ?, subscription_status = 'active', updated_at = datetime('now') WHERE id = ?`
+                    )
+                    .run(newResetIso, profile.id);
+            }
+
+            return {
+                ...profile,
+                used_this_month: 0,
+                quota_resets_at: newResetIso,
+                subscription_status: 'active',
+            };
+        } else {
+            // Paid users transition to expired if renewal date passed
+            if (profile.subscription_status !== 'expired') {
+                if (this.isSupabase && this.supabase) {
+                    await this.supabase
+                        .from('profiles')
+                        .update({ subscription_status: 'expired' })
+                        .eq('id', profile.id);
+                } else if (this.sqliteDb) {
+                    this.sqliteDb
+                        .prepare(
+                            `UPDATE profiles SET subscription_status = 'expired', updated_at = datetime('now') WHERE id = ?`
+                        )
+                        .run(profile.id);
+                }
+                return {
+                    ...profile,
+                    subscription_status: 'expired',
+                };
+            }
+        }
+
+        return profile;
+    }
+
     async getUserByEmail(email: string): Promise<UserProfile | null> {
         const cleanEmail = email.toLowerCase().trim();
+        let profile: UserProfile | null = null;
         if (this.isSupabase && this.supabase) {
             const { data } = await this.supabase
                 .from('profiles')
                 .select('*')
                 .eq('email', cleanEmail)
                 .maybeSingle();
-            return data ? (data as UserProfile) : null;
+            profile = data ? (data as UserProfile) : null;
+        } else if (this.sqliteDb) {
+            const row = this.sqliteDb
+                .prepare('SELECT * FROM profiles WHERE email = ?')
+                .get(cleanEmail) as any;
+            profile = row ? { ...row, is_suspended: Boolean(row.is_suspended) } : null;
         }
-
-        const row = this.sqliteDb!
-            .prepare('SELECT * FROM profiles WHERE email = ?')
-            .get(cleanEmail) as any;
-        return row ? { ...row, is_suspended: Boolean(row.is_suspended) } : null;
+        if (!profile) return null;
+        return await this.syncSubscriptionExpiry(profile);
     }
 
     async updateUserPasswordByEmail(email: string, newPasswordPlain: string): Promise<void> {
@@ -528,44 +615,56 @@ export class TenantStore {
     }
 
     async getProfile(id: string): Promise<UserProfile | null> {
+        let profile: UserProfile | null = null;
         if (this.isSupabase && this.supabase) {
             const { data } = await this.supabase.from('profiles').select('*').eq('id', id).maybeSingle();
-            return data ? (data as UserProfile) : null;
+            profile = data ? (data as UserProfile) : null;
+        } else if (this.sqliteDb) {
+            const row = this.sqliteDb.prepare('SELECT * FROM profiles WHERE id = ?').get(id) as any;
+            profile = row ? { ...row, is_suspended: Boolean(row.is_suspended) } : null;
         }
-
-        const row = this.sqliteDb!.prepare('SELECT * FROM profiles WHERE id = ?').get(id) as any;
-        return row ? { ...row, is_suspended: Boolean(row.is_suspended) } : null;
+        if (!profile) return null;
+        return await this.syncSubscriptionExpiry(profile);
     }
 
     async getAllProfiles(): Promise<UserProfile[]> {
+        let profiles: UserProfile[] = [];
         if (this.isSupabase && this.supabase) {
             const { data } = await this.supabase
                 .from('profiles')
                 .select('*')
                 .order('created_at', { ascending: false });
-            return (data || []) as UserProfile[];
+            profiles = (data || []) as UserProfile[];
+        } else if (this.sqliteDb) {
+            const rows = this.sqliteDb
+                .prepare('SELECT * FROM profiles ORDER BY created_at DESC')
+                .all() as any[];
+            profiles = rows.map((r) => ({ ...r, is_suspended: Boolean(r.is_suspended) }));
         }
-
-        const rows = this.sqliteDb!
-            .prepare('SELECT * FROM profiles ORDER BY created_at DESC')
-            .all() as any[];
-        return rows.map((r) => ({ ...r, is_suspended: Boolean(r.is_suspended) }));
+        return Promise.all(profiles.map((p) => this.syncSubscriptionExpiry(p)));
     }
 
     async updateProfileTier(userId: string, tier: string, quota: number): Promise<void> {
+        const resetDate = addOneMonth().toISOString();
         if (this.isSupabase && this.supabase) {
             await this.supabase
                 .from('profiles')
-                .update({ subscription_tier: tier, monthly_quota: quota, subscription_status: 'active' })
+                .update({
+                    subscription_tier: tier,
+                    monthly_quota: quota,
+                    subscription_status: 'active',
+                    quota_resets_at: resetDate,
+                    used_this_month: 0,
+                })
                 .eq('id', userId);
             return;
         }
 
         this.sqliteDb!
             .prepare(
-                `UPDATE profiles SET subscription_tier = ?, monthly_quota = ?, subscription_status = 'active', updated_at = datetime('now') WHERE id = ?`
+                `UPDATE profiles SET subscription_tier = ?, monthly_quota = ?, subscription_status = 'active', quota_resets_at = ?, used_this_month = 0, updated_at = datetime('now') WHERE id = ?`
             )
-            .run(tier, quota, userId);
+            .run(tier, quota, resetDate, userId);
     }
 
     async setUserSuspended(userId: string, isSuspended: boolean): Promise<void> {
@@ -577,6 +676,132 @@ export class TenantStore {
         this.sqliteDb!
             .prepare(`UPDATE profiles SET is_suspended = ?, updated_at = datetime('now') WHERE id = ?`)
             .run(isSuspended ? 1 : 0, userId);
+    }
+
+    async updateUserProfile(userId: string, data: { full_name?: string }): Promise<UserProfile | null> {
+        if (data.full_name !== undefined) {
+            const cleanName = data.full_name.trim();
+            if (this.isSupabase && this.supabase) {
+                await this.supabase.from('profiles').update({ full_name: cleanName }).eq('id', userId);
+                await this.supabase.auth.admin.updateUserById(userId, { user_metadata: { full_name: cleanName } }).catch(() => {});
+            } else if (this.sqliteDb) {
+                this.sqliteDb.prepare("UPDATE profiles SET full_name = ?, updated_at = datetime('now') WHERE id = ?").run(cleanName, userId);
+            }
+        }
+        return await this.getProfile(userId);
+    }
+
+    async deleteUser(userId: string): Promise<void> {
+        if (this.isSupabase && this.supabase) {
+            await Promise.all([
+                this.supabase.from('pipeline_runs').delete().eq('user_id', userId),
+                this.supabase.from('payment_records').delete().eq('user_id', userId),
+                this.supabase.from('user_prompts').delete().eq('user_id', userId),
+                this.supabase.from('keywords').delete().eq('user_id', userId),
+                this.supabase.from('user_settings').delete().eq('user_id', userId),
+                this.supabase.from('profiles').delete().eq('id', userId),
+            ]);
+            await this.supabase.auth.admin.deleteUser(userId).catch((err) => {
+                logger.warn('deleteUser: Failed to delete auth user in Supabase', { userId, error: err?.message });
+            });
+            return;
+        }
+
+        if (this.sqliteDb) {
+            this.sqliteDb.transaction(() => {
+                this.sqliteDb!.prepare('DELETE FROM pipeline_runs WHERE user_id = ?').run(userId);
+                this.sqliteDb!.prepare('DELETE FROM payment_records WHERE user_id = ?').run(userId);
+                this.sqliteDb!.prepare('DELETE FROM user_prompts WHERE user_id = ?').run(userId);
+                this.sqliteDb!.prepare('DELETE FROM keywords WHERE user_id = ?').run(userId);
+                this.sqliteDb!.prepare('DELETE FROM user_settings WHERE user_id = ?').run(userId);
+                this.sqliteDb!.prepare('DELETE FROM profiles WHERE id = ?').run(userId);
+                this.sqliteDb!.prepare('DELETE FROM users_auth WHERE id = ?').run(userId);
+            })();
+        }
+    }
+
+    async getAllProfilesWithDetails(): Promise<Array<UserProfile & {
+        wp_base_url: string;
+        is_automation_enabled: boolean;
+        daily_quota: number;
+        ai_provider: string;
+        total_keywords: number;
+        published_keywords: number;
+    }>> {
+        const profiles = await this.getAllProfiles();
+
+        if (this.isSupabase && this.supabase) {
+            const userIds = profiles.map((p) => p.id);
+            if (userIds.length === 0) return [];
+
+            const [{ data: settingsList }, { data: keywordsList }] = await Promise.all([
+                this.supabase.from('user_settings').select('user_id, wp_base_url, is_automation_enabled, daily_quota, ai_provider').in('user_id', userIds),
+                this.supabase.from('keywords').select('user_id, status').in('user_id', userIds),
+            ]);
+
+            const settingsMap = new Map((settingsList || []).map((s: any) => [s.user_id, s]));
+            const keywordsMap = new Map<string, { total: number; published: number }>();
+            for (const k of (keywordsList || [])) {
+                const entry = keywordsMap.get(k.user_id) || { total: 0, published: 0 };
+                entry.total += 1;
+                if (k.status === 'published') entry.published += 1;
+                keywordsMap.set(k.user_id, entry);
+            }
+
+            return profiles.map((p) => {
+                const s = settingsMap.get(p.id) || {};
+                const kw = keywordsMap.get(p.id) || { total: 0, published: 0 };
+                return {
+                    ...p,
+                    wp_base_url: s.wp_base_url || '',
+                    is_automation_enabled: Boolean(s.is_automation_enabled),
+                    daily_quota: s.daily_quota || 1,
+                    ai_provider: s.ai_provider || 'gemini',
+                    total_keywords: kw.total,
+                    published_keywords: kw.published,
+                };
+            });
+        }
+
+        if (this.sqliteDb) {
+            const settingsRows = this.sqliteDb
+                .prepare('SELECT user_id, wp_base_url, is_automation_enabled, daily_quota, ai_provider FROM user_settings')
+                .all() as any[];
+            const kwRows = this.sqliteDb
+                .prepare(`
+                    SELECT user_id, count(*) as total, 
+                    sum(case when status = 'published' then 1 else 0 end) as published 
+                    FROM keywords GROUP BY user_id
+                `)
+                .all() as any[];
+
+            const settingsMap = new Map(settingsRows.map((s) => [s.user_id, s]));
+            const keywordsMap = new Map(kwRows.map((k) => [k.user_id, { total: Number(k.total || 0), published: Number(k.published || 0) }]));
+
+            return profiles.map((p) => {
+                const s = settingsMap.get(p.id) || {};
+                const kw = keywordsMap.get(p.id) || { total: 0, published: 0 };
+                return {
+                    ...p,
+                    wp_base_url: s.wp_base_url || '',
+                    is_automation_enabled: Boolean(s.is_automation_enabled),
+                    daily_quota: s.daily_quota || 1,
+                    ai_provider: s.ai_provider || 'gemini',
+                    total_keywords: kw.total,
+                    published_keywords: kw.published,
+                };
+            });
+        }
+
+        return profiles.map((p) => ({
+            ...p,
+            wp_base_url: '',
+            is_automation_enabled: false,
+            daily_quota: 1,
+            ai_provider: 'gemini',
+            total_keywords: 0,
+            published_keywords: 0,
+        }));
     }
 
     // ── USER SETTINGS ───────────────────────────────────────────────
@@ -698,9 +923,10 @@ export class TenantStore {
                     .eq('id', s.user_id)
                     .single();
                 if (profile && !profile.is_suspended) {
+                    const synced = await this.syncSubscriptionExpiry(profile as UserProfile);
                     results.push({
                         settings: s as UserSettings,
-                        profile: profile as UserProfile,
+                        profile: synced,
                     });
                 }
             }
@@ -721,7 +947,7 @@ export class TenantStore {
             `)
             .all() as any[];
 
-        return rows.map((r) => ({
+        const items = rows.map((r) => ({
             settings: {
                 id: r.s_id,
                 user_id: r.s_user_id,
@@ -751,6 +977,13 @@ export class TenantStore {
                 created_at: r.p_created_at,
             },
         }));
+
+        const syncedItems: Array<{ settings: UserSettings; profile: UserProfile }> = [];
+        for (const item of items) {
+            const syncedProfile = await this.syncSubscriptionExpiry(item.profile as UserProfile);
+            syncedItems.push({ settings: item.settings as UserSettings, profile: syncedProfile });
+        }
+        return syncedItems;
     }
 
     // ── KEYWORD OPERATIONS ──────────────────────────────────────────
@@ -1347,7 +1580,7 @@ export class TenantStore {
                 .update({ status: 'completed', verified_at: new Date().toISOString(), admin_verification_notes: notes, verified_by_admin: adminUserId })
                 .eq('id', paymentId);
 
-            const resetDate = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
+            const resetDate = addOneMonth().toISOString();
             await this.supabase
                 .from('profiles')
                 .update({ subscription_tier: payment.tier_requested, subscription_status: 'active', monthly_quota: quota, used_this_month: 0, quota_resets_at: resetDate })
@@ -1359,7 +1592,7 @@ export class TenantStore {
         if (!payment) throw new Error('Payment not found');
         const plan = PLANS.find((p) => p.id === payment.tier_requested);
         const quota = plan ? plan.monthlyQuota : (payment.tier_requested === 'agency' ? 300 : payment.tier_requested === 'pro' ? 100 : 30);
-        const resetDate = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
+        const resetDate = addOneMonth().toISOString();
 
         this.sqliteDb!.transaction(() => {
             this.sqliteDb!.prepare(`UPDATE payment_records SET status = 'completed', verified_at = datetime('now'), admin_verification_notes = ?, verified_by_admin = ? WHERE id = ?`).run(notes, adminUserId, paymentId);
@@ -1396,7 +1629,7 @@ export class TenantStore {
                 .update({ status: 'completed', payu_mihpayid: mihpayid, verified_at: new Date().toISOString() })
                 .eq('id', payment.id);
 
-            const resetDate = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
+            const resetDate = addOneMonth().toISOString();
             await this.supabase
                 .from('profiles')
                 .update({ subscription_tier: payment.tier_requested, subscription_status: 'active', monthly_quota: quota, used_this_month: 0, quota_resets_at: resetDate })
@@ -1413,7 +1646,7 @@ export class TenantStore {
         }
         const plan = PLANS.find((p) => p.id === payment.tier_requested);
         const quota = plan ? plan.monthlyQuota : (payment.tier_requested === 'agency' ? 300 : payment.tier_requested === 'pro' ? 100 : 30);
-        const resetDate = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
+        const resetDate = addOneMonth().toISOString();
 
         this.sqliteDb!.transaction(() => {
             this.sqliteDb!.prepare(`UPDATE payment_records SET status = 'completed', payu_mihpayid = ?, verified_at = datetime('now') WHERE id = ?`).run(mihpayid, payment.id);

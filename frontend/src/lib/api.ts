@@ -12,6 +12,15 @@ export interface UserProfile {
   created_at: string;
 }
 
+export interface AdminUserRecord extends UserProfile {
+  wp_base_url?: string;
+  is_automation_enabled?: boolean;
+  daily_quota?: number;
+  ai_provider?: string;
+  total_keywords?: number;
+  published_keywords?: number;
+}
+
 export interface UserSettings {
   id?: string;
   user_id?: string;

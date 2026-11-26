@@ -200,6 +200,13 @@ export async function executeUserScheduledBatch(
             return { ok: false, successCount: 0, failedCount: 0, messages, keywordsProcessed };
         }
 
+        if (profile.subscription_status === 'expired') {
+            const msg = `Subscription has expired for user ${userId}. Scheduled posts are paused until plan renewal.`;
+            logger.warn('executeUserScheduledBatch: subscription expired', { userId, tier: profile.subscription_tier });
+            messages.push(msg);
+            return { ok: false, successCount: 0, failedCount: 0, messages, keywordsProcessed };
+        }
+
         // Quota check
         const remainingQuota = Math.max(0, profile.monthly_quota - profile.used_this_month);
         if (remainingQuota <= 0) {

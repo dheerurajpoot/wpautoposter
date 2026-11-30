@@ -34,6 +34,7 @@ import { logger } from '../logger';
 import { resolveCategorySlug, getCanonicalCategoryName, isCanonicalCategory, CANONICAL_CATEGORY_SLUGS } from '../services/taxonomy';
 import { loadTaxonomyConfig } from '../config/taxonomy-config-loader';
 import { enrichContent, parseHeadings, stripLeadingTitleHeading } from '../services/content-enrichment';
+import { compressImageUnder100KB } from '../services/image-compressor';
 import crypto from 'crypto';
 
 export interface Stage6Input {
@@ -599,21 +600,56 @@ export async function runStage6(input: Stage6Input): Promise<Stage6Result> {
 
   if (featuredImageBytes) {
     try {
-      // Decode base64 to Buffer and upload
-      const imageBuffer = Buffer.from(featuredImageBytes, 'base64');
-      const ext = featuredImageMime === 'image/jpeg' ? 'jpg' : featuredImageMime === 'image/webp' ? 'webp' : 'png';
-      const filename = `featured-${stage5.slug_final}.${ext}`;
+      // Decode base64 to Buffer and compress strictly under 100 KB without quality loss
+      const rawImageBuffer = Buffer.from(featuredImageBytes, 'base64');
+      const compressed = await compressImageUnder100KB(rawImageBuffer, {
+        format: 'webp',
+        maxBytes: 95 * 1024,
+      });
 
-      const uploadResult = await wpClient.uploadMedia(
-        imageBuffer,
+      let uploadBuffer = compressed.buffer;
+      let uploadMime = compressed.mime;
+      let uploadExt = compressed.ext;
+      let filename = `featured-${stage5.slug_final}.${uploadExt}`;
+
+      logger.info('Stage 6: uploading compressed featured image under 100 KB', {
+        original_size: compressed.originalSizeKb,
+        compressed_size: compressed.compressedSizeKb,
+        savings: compressed.savingsPercent,
+      });
+
+      let uploadResult = await wpClient.uploadMedia(
+        uploadBuffer,
         filename,
         featuredImageAlt,
-        featuredImageMime
+        uploadMime
       );
+
+      // If WebP was rejected by WordPress (e.g. host missing WebP mime support), fallback to JPEG under 100 KB
+      if (!uploadResult.ok && uploadMime === 'image/webp') {
+        logger.info('Stage 6: WebP upload rejected by WordPress, falling back to optimized JPEG under 100 KB');
+        const jpegComp = await compressImageUnder100KB(rawImageBuffer, {
+          format: 'jpeg',
+          maxBytes: 95 * 1024,
+        });
+        uploadBuffer = jpegComp.buffer;
+        uploadMime = 'image/jpeg';
+        uploadExt = 'jpg';
+        filename = `featured-${stage5.slug_final}.${uploadExt}`;
+        uploadResult = await wpClient.uploadMedia(
+          uploadBuffer,
+          filename,
+          featuredImageAlt,
+          uploadMime
+        );
+      }
 
       if (uploadResult.ok && uploadResult.data) {
         wpMediaId = uploadResult.data.id;
         wpMediaSourceUrl = uploadResult.data.source_url;
+
+        // Small 200ms pause to avoid triggering anti-brute-force rate limits on WordPress security plugins
+        await new Promise((r) => setTimeout(r, 200));
 
         // Set featured_media on the post
         const fmUpdate = await wpClient.updatePost(wpPostId, {
@@ -682,16 +718,52 @@ export async function runStage6(input: Stage6Input): Promise<Stage6Result> {
 
   if (heroImageBytes) {
     try {
-      const heroBuffer = Buffer.from(heroImageBytes, 'base64');
-      const heroExt = heroImageMime === 'image/jpeg' ? 'jpg' : heroImageMime === 'image/webp' ? 'webp' : 'png';
-      const heroFilename = `hero-${stage5.slug_final}.${heroExt}`;
+      // Decode base64 to Buffer and compress strictly under 100 KB
+      const rawHeroBuffer = Buffer.from(heroImageBytes, 'base64');
+      const compressedHero = await compressImageUnder100KB(rawHeroBuffer, {
+        format: 'webp',
+        maxBytes: 95 * 1024,
+      });
 
-      const heroUpload = await wpClient.uploadMedia(
-        heroBuffer,
+      let heroUploadBuffer = compressedHero.buffer;
+      let heroUploadMime = compressedHero.mime;
+      let heroUploadExt = compressedHero.ext;
+      let heroFilename = `hero-${stage5.slug_final}.${heroUploadExt}`;
+
+      logger.info('Stage 6: uploading compressed hero image under 100 KB', {
+        original_size: compressedHero.originalSizeKb,
+        compressed_size: compressedHero.compressedSizeKb,
+        savings: compressedHero.savingsPercent,
+      });
+
+      // Small 200ms pause to prevent rapid-fire requests
+      await new Promise((r) => setTimeout(r, 200));
+
+      let heroUpload = await wpClient.uploadMedia(
+        heroUploadBuffer,
         heroFilename,
         heroImageAlt,
-        heroImageMime
+        heroUploadMime
       );
+
+      // If WebP was rejected by WordPress, fallback to JPEG under 100 KB
+      if (!heroUpload.ok && heroUploadMime === 'image/webp') {
+        logger.info('Stage 6: WebP hero upload rejected by WordPress, falling back to JPEG under 100 KB');
+        const jpegHeroComp = await compressImageUnder100KB(rawHeroBuffer, {
+          format: 'jpeg',
+          maxBytes: 95 * 1024,
+        });
+        heroUploadBuffer = jpegHeroComp.buffer;
+        heroUploadMime = 'image/jpeg';
+        heroUploadExt = 'jpg';
+        heroFilename = `hero-${stage5.slug_final}.${heroUploadExt}`;
+        heroUpload = await wpClient.uploadMedia(
+          heroUploadBuffer,
+          heroFilename,
+          heroImageAlt,
+          heroUploadMime
+        );
+      }
 
       if (heroUpload.ok && heroUpload.data) {
         wpHeroMediaId = heroUpload.data.id;

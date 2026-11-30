@@ -5,8 +5,8 @@ import Link from "next/link";
 import { Shield, FileText } from "lucide-react";
 
 export const metadata = {
-  title: "Terms of Service — WP Content Autopilot",
-  description: "Terms and conditions governing the use of WP Content Autopilot SaaS platform and WordPress content automation services.",
+  title: "Terms of Service — WPAutoPoster",
+  description: "Terms and conditions governing the use of WPAutoPoster SaaS platform and WordPress content automation services.",
 };
 
 export default function TermsPage() {
@@ -16,8 +16,8 @@ export default function TermsPage() {
 
       <section className="pt-20 pb-12 bg-slate-50 border-b border-slate-100">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold">
-            <FileText className="w-3.5 h-3.5" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+            <FileText className="w-3.5 h-3.5 text-emerald-600" />
             <span>Legal Documentation</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-950 tracking-tight">
@@ -33,7 +33,7 @@ export default function TermsPage() {
         <div className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900">1. Agreement to Terms</h2>
           <p>
-            By accessing or using the WP Content Autopilot software-as-a-service application (&quot;Service&quot;, &quot;Platform&quot;), provided by WP Content Autopilot (&quot;we&quot;, &quot;us&quot;, or &quot;our&quot;), you agree to be bound by these Terms of Service. If you do not agree to these terms, you must not access or use the Service.
+            By accessing or using the WPAutoPoster software-as-a-service application (&quot;Service&quot;, &quot;Platform&quot;), provided by WPAutoPoster (&quot;we&quot;, &quot;us&quot;, or &quot;our&quot;), you agree to be bound by these Terms of Service. If you do not agree to these terms, you must not access or use the Service.
           </p>
         </div>
 
@@ -74,7 +74,7 @@ export default function TermsPage() {
         <div className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900">6. AI-Generated Content Disclaimer</h2>
           <p>
-            While WP Content Autopilot incorporates advanced multi-stage fact verification and RankMath SEO optimization, artificial intelligence models may occasionally generate unexpected or imperfect output. You acknowledge and agree that you maintain ultimate responsibility for reviewing and verifying content published to your websites.
+            While WPAutoPoster incorporates advanced multi-stage fact verification and RankMath SEO optimization, artificial intelligence models may occasionally generate unexpected or imperfect output. You acknowledge and agree that you maintain ultimate responsibility for reviewing and verifying content published to your websites.
           </p>
         </div>
 
@@ -92,7 +92,7 @@ export default function TermsPage() {
         <div className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900">8. Limitation of Liability</h2>
           <p>
-            To the maximum extent permitted by applicable law, WP Content Autopilot shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including loss of profits, search engine ranking fluctuations, data loss, or business interruption arising from the use of the Service.
+            To the maximum extent permitted by applicable law, WPAutoPoster shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including loss of profits, search engine ranking fluctuations, data loss, or business interruption arising from the use of the Service.
           </p>
         </div>
 
@@ -107,11 +107,11 @@ export default function TermsPage() {
           <h2 className="text-base font-bold text-slate-900">10. Contact Us</h2>
           <p>
             For legal inquiries or questions regarding these Terms of Service, please contact us at{" "}
-            <a href="mailto:legal@wpautopilot.com" className="text-indigo-600 font-semibold underline">
-              legal@wpautopilot.com
+            <a href="mailto:legal@wpautoposter.com" className="text-emerald-700 font-semibold underline">
+              legal@wpautoposter.com
             </a>{" "}
             or submit a request via our{" "}
-            <Link href="/contact" className="text-indigo-600 font-semibold underline">
+            <Link href="/contact" className="text-emerald-700 font-semibold underline">
               Contact Page
             </Link>
             .

@@ -122,8 +122,8 @@ export default function FaqPage() {
       {/* Header */}
       <section className="pt-20 pb-12 bg-gradient-to-b from-slate-50 to-white border-b border-slate-100">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4">
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold">
-            <HelpCircle className="w-3.5 h-3.5" />
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+            <HelpCircle className="w-3.5 h-3.5 text-emerald-600" />
             <span>Help Center &amp; Knowledge Base</span>
           </div>
           <h1 className="text-3xl sm:text-5xl font-extrabold text-slate-950 tracking-tight">
@@ -140,7 +140,7 @@ export default function FaqPage() {
               placeholder="Search questions or keywords..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-11 text-xs pl-9 pr-4 rounded-xl border-slate-300 focus:border-indigo-500 shadow-xs"
+              className="h-11 text-xs pl-9 pr-4 rounded-xl border-slate-300 focus:border-emerald-500 shadow-xs"
             />
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-5" />
           </div>
@@ -164,7 +164,7 @@ export default function FaqPage() {
               onClick={() => setSelectedCategory(cat.id)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
                 selectedCategory === cat.id
-                  ? "bg-indigo-600 text-white shadow-xs"
+                  ? "bg-emerald-600 text-white shadow-xs"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
@@ -178,7 +178,7 @@ export default function FaqPage() {
           {filteredFaqs.length === 0 ? (
             <div className="text-center py-12 text-slate-400 text-xs">
               No matching questions found for &quot;{search}&quot;. Try searching with another keyword or{" "}
-              <Link href="/contact" className="text-indigo-600 font-semibold underline">
+              <Link href="/contact" className="text-emerald-700 font-semibold underline">
                 contact our support team
               </Link>
               .
@@ -197,7 +197,7 @@ export default function FaqPage() {
                   >
                     <span className="text-xs sm:text-sm font-bold text-slate-900">{faq.q}</span>
                     {isOpen ? (
-                      <ChevronUp className="w-4 h-4 text-indigo-600 shrink-0" />
+                      <ChevronUp className="w-4 h-4 text-emerald-600 shrink-0" />
                     ) : (
                       <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
                     )}
@@ -221,7 +221,7 @@ export default function FaqPage() {
           </p>
           <div className="pt-1 flex items-center justify-center gap-3">
             <Link href="/contact">
-              <Button size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4">
+              <Button size="sm" className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 shadow-md shadow-emerald-600/20">
                 Contact Support Team
               </Button>
             </Link>

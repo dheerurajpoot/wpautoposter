@@ -10,16 +10,16 @@ export function PublicFooter() {
           {/* Brand Info */}
           <div className="lg:col-span-2 space-y-4">
             <Link href="/" className="flex items-center space-x-2.5">
-              <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/20">
                 <Sparkles className="w-4 h-4" />
               </div>
               <span className="font-extrabold text-lg text-white tracking-tight">
-                WP Content Autopilot
+                WPAutoPoster
               </span>
             </Link>
             <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
               The autonomous, multi-tenant content operations pipeline for WordPress creators, SEO agencies, and digital publishers.
-              From targeted keywords to RankMath 85+ published articles with AI featured images.
+              From targeted keywords to RankMath 85+ published articles with AI featured images. Powered by <strong className="text-slate-300">wpautoposter.com</strong>.
             </p>
             <div className="flex items-center space-x-2 text-xs text-emerald-400 pt-1 font-medium">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -114,7 +114,7 @@ export function PublicFooter() {
 
         {/* Bottom Credits & Copyright */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <p>© {new Date().getFullYear()} WP Content Autopilot. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} WPAutoPoster (wpautoposter.com). All rights reserved.</p>
           <div className="flex items-center space-x-6">
             <Link href="/privacy" className="hover:text-slate-400 transition">
               Privacy

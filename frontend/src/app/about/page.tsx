@@ -15,9 +15,9 @@ import {
 } from "lucide-react";
 
 export const metadata = {
-  title: "About Us — WP Content Autopilot",
+  title: "About Us — WPAutoPoster",
   description:
-    "Learn how WP Content Autopilot is revolutionizing WordPress content operations with autonomous AI workflows and RankMath 85+ score guarantees.",
+    "Learn how WPAutoPoster is revolutionizing WordPress content operations with autonomous AI workflows and RankMath 85+ score guarantees.",
 };
 
 export default function AboutPage() {
@@ -28,15 +28,15 @@ export default function AboutPage() {
       {/* Header */}
       <section className="pt-20 pb-16 bg-gradient-to-b from-slate-50 to-white border-b border-slate-100">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4">
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold">
-            <Sparkles className="w-3.5 h-3.5" />
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
             <span>Our Mission &amp; Vision</span>
           </div>
           <h1 className="text-3xl sm:text-5xl font-extrabold text-slate-950 tracking-tight">
             Building the Future of Autonomous Content Operations
           </h1>
           <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">
-            We built WP Content Autopilot to solve a critical industry problem: the internet is flooded with low-effort, unformatted AI spam that never ranks. We believe creators and publishers deserve genuine, fact-grounded content operations.
+            We built WPAutoPoster to solve a critical industry problem: the internet is flooded with low-effort, unformatted AI spam that never ranks. We believe creators and publishers deserve genuine, fact-grounded content operations.
           </p>
         </div>
       </section>
@@ -45,7 +45,7 @@ export default function AboutPage() {
       <section className="py-16 md:py-24 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
           <div className="space-y-4">
-            <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">The Problem</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">The Problem</span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight">
               Why 95% of AI Content Fails to Rank on Google
             </h2>
@@ -57,7 +57,7 @@ export default function AboutPage() {
             </p>
           </div>
           <div className="bg-slate-900 p-8 rounded-2xl text-white border border-slate-800 shadow-xl space-y-4">
-            <h3 className="text-base font-bold text-indigo-300">The Autopilot Standard</h3>
+            <h3 className="text-base font-bold text-emerald-400">The Autopilot Standard</h3>
             <ul className="space-y-3 text-xs text-slate-300">
               <li className="flex items-start gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
@@ -82,13 +82,13 @@ export default function AboutPage() {
         {/* Core Values Grid */}
         <div className="space-y-8">
           <div className="text-center space-y-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">Our Principles</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">Our Principles</span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">What Drives Us</h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+              <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold">
                 <Target className="w-5 h-5" />
               </div>
               <h3 className="text-sm font-bold text-slate-900">Factual Grounding First</h3>
@@ -108,7 +108,7 @@ export default function AboutPage() {
             </div>
 
             <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold">
+              <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold">
                 <Award className="w-5 h-5" />
               </div>
               <h3 className="text-sm font-bold text-slate-900">Uncompromising SEO</h3>
@@ -120,14 +120,14 @@ export default function AboutPage() {
         </div>
 
         {/* CTA Banner */}
-        <div className="bg-gradient-to-r from-indigo-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-8 sm:p-12 text-center space-y-4">
+        <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-emerald-950/90 text-white rounded-2xl p-8 sm:p-12 text-center space-y-4 border border-emerald-500/30">
           <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Experience Autonomous SEO Publishing</h3>
-          <p className="text-xs sm:text-sm text-indigo-200 max-w-xl mx-auto">
+          <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto">
             Join thousands of modern publishers scaling organic traffic without the headache of manual content production.
           </p>
           <div className="pt-2">
             <Link href="/login">
-              <Button className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-6 py-2.5 h-11 rounded-xl">
+              <Button className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-6 py-2.5 h-11 rounded-xl shadow-lg shadow-emerald-600/30">
                 <span>Start Your Free Trial</span>
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>

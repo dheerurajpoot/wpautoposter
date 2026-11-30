@@ -6,8 +6,8 @@ import { ToastProvider } from "@/components/ui/toast";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 
 export const metadata: Metadata = {
-  title: "WP Content Autopilot — SaaS User & Admin Dashboard",
-  description: "AI-Powered WordPress Multi-Tenant Automation Platform",
+  title: "WPAutoPoster — Autonomous AI WordPress Publishing Platform",
+  description: "Publish 100+ Rank-Ready SEO Articles Directly to WordPress on Full Autopilot with WPAutoPoster (wpautoposter.com)",
 };
 
 export default function RootLayout({

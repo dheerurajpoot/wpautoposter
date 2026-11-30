@@ -141,15 +141,15 @@ export function AuthScreen({ initialMode = "login", onSuccess }: AuthScreenProps
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-900 p-4 relative overflow-hidden">
       {/* Ambient background glow */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-indigo-600/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-emerald-600/15 rounded-full blur-3xl pointer-events-none" />
 
       <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 border border-slate-100 relative z-10">
         {/* Brand Header */}
         <div className="text-center mb-6">
-          <Link href="/" className="inline-flex p-3 bg-indigo-50 text-indigo-600 rounded-xl mb-3 shadow-xs hover:scale-105 transition">
-            <Sparkles className="w-8 h-8" />
+          <Link href="/" className="inline-flex p-3 bg-emerald-50 text-emerald-700 rounded-xl mb-3 shadow-xs hover:scale-105 transition">
+            <Sparkles className="w-8 h-8 text-emerald-600" />
           </Link>
-          <h1 className="text-2xl font-bold text-slate-900">WP Content Autopilot</h1>
+          <h1 className="text-2xl font-bold text-slate-900">WPAutoPoster</h1>
           <p className="text-xs text-slate-500 mt-1">Autonomous WordPress SEO Publishing Platform</p>
         </div>
 
@@ -163,7 +163,7 @@ export function AuthScreen({ initialMode = "login", onSuccess }: AuthScreenProps
                 onClick={() => setMode("login")}
                 className={`flex-1 py-2 text-sm font-semibold border-b-2 transition ${
                   mode === "login"
-                    ? "border-indigo-600 text-indigo-600"
+                    ? "border-emerald-600 text-emerald-700"
                     : "border-transparent text-slate-500 hover:text-slate-800"
                 }`}
               >
@@ -174,7 +174,7 @@ export function AuthScreen({ initialMode = "login", onSuccess }: AuthScreenProps
                 onClick={() => setMode("register")}
                 className={`flex-1 py-2 text-sm font-semibold border-b-2 transition ${
                   mode === "register"
-                    ? "border-indigo-600 text-indigo-600"
+                    ? "border-emerald-600 text-emerald-700"
                     : "border-transparent text-slate-500 hover:text-slate-800"
                 }`}
               >
@@ -223,7 +223,7 @@ export function AuthScreen({ initialMode = "login", onSuccess }: AuthScreenProps
                     <button
                       type="button"
                       onClick={() => setMode("forgot")}
-                      className="text-xs text-indigo-600 hover:text-indigo-800 font-medium transition"
+                      className="text-xs text-emerald-700 hover:text-emerald-800 font-medium transition"
                     >
                       Forgot password?
                     </button>
@@ -256,7 +256,7 @@ export function AuthScreen({ initialMode = "login", onSuccess }: AuthScreenProps
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 h-11"
+                className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2.5 h-11 shadow-md shadow-emerald-600/20"
               >
                 {loading ? (
                   <span>Processing...</span>
@@ -280,8 +280,8 @@ export function AuthScreen({ initialMode = "login", onSuccess }: AuthScreenProps
         {mode === "forgot" && (
           <div className="space-y-4">
             <div className="text-center space-y-1">
-              <div className="w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-2">
-                <KeyRound className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto mb-2">
+                <KeyRound className="w-5 h-5 text-emerald-600" />
               </div>
               <h2 className="text-lg font-bold text-slate-900">Forgot Password?</h2>
               <p className="text-xs text-slate-500">
@@ -310,7 +310,7 @@ export function AuthScreen({ initialMode = "login", onSuccess }: AuthScreenProps
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 h-11 text-xs"
+                className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2.5 h-11 text-xs shadow-md shadow-emerald-600/20"
               >
                 {loading ? "Generating Code..." : "Send Verification Code"}
               </Button>
@@ -423,7 +423,7 @@ export function AuthScreen({ initialMode = "login", onSuccess }: AuthScreenProps
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 h-11 text-xs"
+                className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2.5 h-11 text-xs shadow-md shadow-emerald-600/20"
               >
                 {loading ? "Updating Password..." : "Update Password & Sign In"}
               </Button>
@@ -442,7 +442,7 @@ export function AuthScreen({ initialMode = "login", onSuccess }: AuthScreenProps
 
         {/* Back to Home Link */}
         <div className="mt-6 pt-4 border-t border-slate-100 text-center">
-          <Link href="/" className="text-xs text-slate-400 hover:text-indigo-600 transition inline-flex items-center gap-1">
+          <Link href="/" className="text-xs text-slate-400 hover:text-emerald-700 transition inline-flex items-center gap-1">
             <span>← Back to Homepage</span>
           </Link>
         </div>

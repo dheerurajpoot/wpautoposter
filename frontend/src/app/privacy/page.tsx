@@ -5,8 +5,8 @@ import Link from "next/link";
 import { Shield, Lock, EyeOff } from "lucide-react";
 
 export const metadata = {
-  title: "Privacy Policy — WP Content Autopilot",
-  description: "Learn how WP Content Autopilot protects and encrypts user data, WordPress credentials, and complies with global privacy regulations.",
+  title: "Privacy Policy — WPAutoPoster",
+  description: "Learn how WPAutoPoster protects and encrypts user data, WordPress credentials, and complies with global privacy regulations.",
 };
 
 export default function PrivacyPage() {
@@ -16,8 +16,8 @@ export default function PrivacyPage() {
 
       <section className="pt-20 pb-12 bg-slate-50 border-b border-slate-100">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold">
-            <Lock className="w-3.5 h-3.5" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+            <Lock className="w-3.5 h-3.5 text-emerald-600" />
             <span>Data Protection &amp; Security</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-950 tracking-tight">
@@ -33,7 +33,7 @@ export default function PrivacyPage() {
         <div className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900">1. Introduction</h2>
           <p>
-            At WP Content Autopilot (&quot;we&quot;, &quot;our&quot;, &quot;us&quot;), we take your privacy and data security seriously. This Privacy Policy describes how we collect, store, encrypt, and handle personal and operational information when you access our multi-tenant WordPress content automation platform.
+            At WPAutoPoster (&quot;we&quot;, &quot;our&quot;, &quot;us&quot;), we take your privacy and data security seriously. This Privacy Policy describes how we collect, store, encrypt, and handle personal and operational information when you access our multi-tenant WordPress content automation platform.
           </p>
         </div>
 
@@ -86,7 +86,7 @@ export default function PrivacyPage() {
             <li>The right to restrict or object to certain processing activities.</li>
           </ul>
           <p>
-            To exercise these rights, please email us at <a href="mailto:privacy@wpautopilot.com" className="text-indigo-600 font-semibold underline">privacy@wpautopilot.com</a>.
+            To exercise these rights, please email us at <a href="mailto:privacy@wpautoposter.com" className="text-emerald-700 font-semibold underline">privacy@wpautoposter.com</a>.
           </p>
         </div>
 
@@ -108,11 +108,11 @@ export default function PrivacyPage() {
           <h2 className="text-base font-bold text-slate-900">9. Contact Our Privacy Officer</h2>
           <p>
             If you have questions or concerns regarding this Privacy Policy or our security practices, contact us at{" "}
-            <a href="mailto:privacy@wpautopilot.com" className="text-indigo-600 font-semibold underline">
-              privacy@wpautopilot.com
+            <a href="mailto:privacy@wpautoposter.com" className="text-emerald-700 font-semibold underline">
+              privacy@wpautoposter.com
             </a>{" "}
             or visit our{" "}
-            <Link href="/contact" className="text-indigo-600 font-semibold underline">
+            <Link href="/contact" className="text-emerald-700 font-semibold underline">
               Contact Page
             </Link>
             .

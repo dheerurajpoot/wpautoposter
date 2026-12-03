@@ -1,6 +1,5 @@
-import { AdminCryptoTab } from "@/components/admin/AdminCryptoTab";
+import { AdminSubscriptionsTab } from "@/components/admin/AdminSubscriptionsTab";
 
 export default function AdminCryptoPage() {
-  return <AdminCryptoTab />;
+  return <AdminSubscriptionsTab />;
 }
-

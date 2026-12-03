@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Phone,
 } from "lucide-react";
 
 interface AuthScreenProps {
@@ -38,6 +39,7 @@ export function AuthScreen({ initialMode = "login", onSuccess }: AuthScreenProps
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [fullName, setFullName] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
   const [resetCode, setResetCode] = useState("");
   const [codePreview, setCodePreview] = useState<string | null>(null);
 
@@ -127,7 +129,7 @@ export function AuthScreen({ initialMode = "login", onSuccess }: AuthScreenProps
         showToast("Welcome back!", "success");
         if (onSuccess) onSuccess();
       } else if (mode === "register") {
-        await register(email, password, fullName || email.split("@")[0]);
+        await register(email, password, fullName || email.split("@")[0], whatsappNumber);
         showToast("Account created successfully! Free trial active.", "success");
         if (onSuccess) onSuccess();
       }
@@ -185,19 +187,38 @@ export function AuthScreen({ initialMode = "login", onSuccess }: AuthScreenProps
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-4">
               {mode === "register" && (
-                <div>
-                  <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-                    Full Name
-                  </label>
-                  <Input
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="John Doe"
-                    className="h-10 text-xs"
-                  />
-                </div>
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                      Full Name
+                    </label>
+                    <Input
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="John Doe"
+                      className="h-10 text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold uppercase text-slate-600 mb-1 flex items-center justify-between">
+                      <span>WhatsApp Number</span>
+                      <span className="text-[10px] font-medium normal-case text-slate-400">Optional · Priority support</span>
+                    </label>
+                    <div className="relative">
+                      <Input
+                        type="tel"
+                        value={whatsappNumber}
+                        onChange={(e) => setWhatsappNumber(e.target.value)}
+                        placeholder="+91 98765 43210"
+                        className="h-10 text-xs pl-8"
+                      />
+                      <Phone className="w-3.5 h-3.5 text-emerald-600 absolute left-2.5 top-3" />
+                    </div>
+                  </div>
+                </>
               )}
 
               <div>

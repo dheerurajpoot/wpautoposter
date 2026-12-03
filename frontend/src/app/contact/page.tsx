@@ -16,6 +16,7 @@ import {
   Building,
   CheckCircle2,
   Sparkles,
+  Phone,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -190,6 +191,23 @@ export default function ContactPage() {
                     <a href="mailto:support@wpautoposter.com" className="text-emerald-700 font-semibold hover:underline">
                       support@wpautoposter.com
                     </a>
+                  </div>
+                </li>
+                <li className="flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                    <Phone className="w-4 h-4 text-emerald-700" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-slate-900">WhatsApp Live Support</div>
+                    <a
+                      href="https://wa.me/917755089819"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-emerald-700 font-semibold hover:underline"
+                    >
+                      +91 77550 89819
+                    </a>
+                    <p className="text-[11px] text-slate-500">Instant chat support on WhatsApp</p>
                   </div>
                 </li>
                 <li className="flex items-start gap-3">

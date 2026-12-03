@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
-import { apiFetch, UserProfile } from "@/lib/api";
+import { useProject } from "@/context/project-context";
+import { apiFetch, ProjectRecord, UserProfile } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,12 +27,18 @@ import {
   Check,
   Eye,
   EyeOff,
-  Sparkles,
   Lock,
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
-  FileText,
+  Phone,
+  FolderKanban,
+  ArrowUpRight,
+  Layers,
+  Radio,
+  Cpu,
+  Plus,
+  CheckCircle,
 } from "lucide-react";
 
 interface ProfileDetailsResponse {
@@ -65,19 +73,29 @@ function getCleanDomain(url?: string): string {
   }
 }
 
-function formatRelativeTime(dateString?: string): string {
+function getClickableUrl(url?: string): string {
+  if (!url || !url.trim()) return "#";
+  const trimmed = url.trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+function formatRelativeTime(dateString?: string | null): string {
   if (!dateString) return "";
   try {
     const d = new Date(dateString);
     if (isNaN(d.getTime())) return "";
     const now = new Date();
     const diffMs = now.getTime() - d.getTime();
+    const diffMins = Math.floor(diffMs / (1000 * 60));
     const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
     const diffDays = Math.floor(diffHours / 24);
 
     if (diffDays <= 0) {
-      if (diffHours <= 0) return "Just now";
-      return `${diffHours} hours ago`;
+      if (diffHours <= 0) {
+        if (diffMins <= 1) return "Just now";
+        return `${diffMins}m ago`;
+      }
+      return `${diffHours}h ago`;
     }
     if (diffDays === 1) return "Yesterday";
     if (diffDays < 30) return `${diffDays} days ago`;
@@ -107,14 +125,25 @@ function formatFullDate(dateString?: string): string {
 }
 
 export function ProfileTab() {
+  const router = useRouter();
   const { user, refreshUser } = useAuth();
+  const {
+    projects,
+    activeProject,
+    loading: projectsLoading,
+    maxProjects,
+    canCreateMore,
+    selectProject,
+    refreshProjects,
+  } = useProject();
   const { showToast } = useToast();
 
   const [loading, setLoading] = useState(true);
   const [profileData, setProfileData] = useState<ProfileDetailsResponse | null>(null);
 
-  // Edit Name State
+  // Edit Profile State
   const [fullName, setFullName] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
   const [isUpdatingName, setIsUpdatingName] = useState(false);
 
   // Password Change State
@@ -136,6 +165,9 @@ export function ProfileTab() {
       if (data.user?.full_name) {
         setFullName(data.user.full_name);
       }
+      if (data.user?.whatsapp_number !== undefined) {
+        setWhatsappNumber(data.user.whatsapp_number || "");
+      }
     } catch (err: any) {
       showToast(err.message || "Failed to load profile details", "error");
     } finally {
@@ -146,6 +178,9 @@ export function ProfileTab() {
   useEffect(() => {
     if (user?.full_name) {
       setFullName(user.full_name);
+    }
+    if (user?.whatsapp_number !== undefined) {
+      setWhatsappNumber(user.whatsapp_number || "");
     }
     loadProfile();
   }, [user]);
@@ -158,7 +193,16 @@ export function ProfileTab() {
     setTimeout(() => setCopiedId(false), 2000);
   };
 
-  // Save Name Handler
+  const handleSwitchProject = (proj: ProjectRecord, redirectTo?: string) => {
+    selectProject(proj.id, proj);
+    if (redirectTo) {
+      router.push(redirectTo);
+    } else {
+      showToast(`Switched active workspace to "${proj.name}"`, "success");
+    }
+  };
+
+  // Save Profile (Name + WhatsApp) Handler
   const handleUpdateName = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim()) {
@@ -170,10 +214,13 @@ export function ProfileTab() {
     try {
       const res = await apiFetch<{ ok: boolean; message: string; user: UserProfile }>("/api/auth/profile", {
         method: "PUT",
-        body: { full_name: fullName.trim() } as any,
+        body: {
+          full_name: fullName.trim(),
+          whatsapp_number: whatsappNumber.trim(),
+        } as any,
       });
 
-      showToast("Profile name updated successfully!", "success");
+      showToast("Profile details updated successfully!", "success");
       await refreshUser();
       if (profileData && res.user) {
         setProfileData({ ...profileData, user: res.user });
@@ -227,11 +274,39 @@ export function ProfileTab() {
   const settings = profileData?.settings;
   const stats = profileData?.stats;
 
+  // Derived Project & Site Telemetry
+  const projectSummary = useMemo(() => {
+    const connected = projects.filter((p) => Boolean(p.wp_base_url && p.wp_base_url.trim()));
+    const autoActive = projects.filter((p) => Boolean(p.is_automation_enabled && p.wp_base_url?.trim()));
+    const totalKeywords = projects.reduce((sum, p) => sum + (p.keywords_count || 0), 0);
+    const totalPublished = projects.reduce((sum, p) => sum + (p.published_count || 0), 0);
+    return {
+      totalProjects: projects.length,
+      connectedSitesCount: connected.length,
+      activeCronCount: autoActive.length,
+      totalKeywords: projects.length > 0 ? totalKeywords : stats?.total_keywords ?? 0,
+      totalPublished: projects.length > 0 ? totalPublished : stats?.published_keywords ?? 0,
+    };
+  }, [projects, stats]);
+
+  const projectSlotPercent = Math.min(100, Math.round((projectSummary.totalProjects / Math.max(1, maxProjects)) * 100));
+  const remainingProjectSlots = Math.max(0, maxProjects - projectSummary.totalProjects);
+
   const quota = currentUser?.monthly_quota ?? 0;
   const used = currentUser?.used_this_month ?? 0;
+  const quotaRemaining = Math.max(0, quota - used);
   const quotaPercent = Math.min(100, Math.round((used / (quota || 1)) * 100));
   const isExpired = currentUser?.subscription_status === "expired";
-  const siteDomain = getCleanDomain(settings?.wp_base_url);
+
+  // Active workspace details (prefer activeProject, fall back to profile settings)
+  const activeSiteUrl = activeProject?.wp_base_url || settings?.wp_base_url || "";
+  const activeSiteDomain = getCleanDomain(activeSiteUrl);
+  const activeApiUser = activeProject?.wp_api_user || settings?.wp_api_user || "";
+  const activeAiProvider = activeProject?.ai_provider || settings?.ai_provider || "gemini";
+  const activePosture = activeProject?.publish_posture || settings?.publish_posture || "always_draft";
+  const activeCronEnabled = activeProject ? activeProject.is_automation_enabled : Boolean(settings?.is_automation_enabled);
+  const activeDailyQuota = activeProject?.daily_quota ?? settings?.daily_quota ?? 1;
+  const activeLastRun = activeProject?.last_run_at ?? settings?.last_run_at ?? null;
 
   // Expiry date calculation
   let formattedReset = "";
@@ -260,40 +335,49 @@ export function ProfileTab() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
-      {/* Top Profile Header Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-8 shadow-xl border border-slate-800">
-        <div className="absolute top-0 right-0 -mt-12 -mr-12 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-12 w-48 h-48 bg-violet-500/10 rounded-full blur-2xl pointer-events-none" />
+      {/* ── TOP PROFILE HERO BANNER (EMERALD & OBSIDIAN) ─────────────────── */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white p-6 sm:p-8 shadow-xl border border-slate-800/90">
+        <div className="absolute top-0 right-0 -mt-14 -mr-14 w-72 h-72 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-1/3 -mb-14 w-56 h-56 bg-teal-400/10 rounded-full blur-2xl pointer-events-none" />
 
         <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
           {/* Left Avatar & Identity */}
           <div className="flex items-center space-x-4 sm:space-x-5">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-lg ring-4 ring-white/10 shrink-0">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-lg shadow-emerald-950/60 ring-4 ring-emerald-400/20 shrink-0">
               {initial}
             </div>
-            <div>
-              <div className="flex items-center space-x-2 flex-wrap gap-y-1">
-                <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight truncate">
                   {currentUser?.full_name || "Account Profile"}
                 </h1>
                 {currentUser?.role === "admin" && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400/15 text-amber-300 border border-amber-400/30">
                     <Shield className="w-3 h-3 mr-1 fill-amber-300" />
                     Platform Admin
                   </span>
                 )}
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400/20 text-emerald-300 border border-emerald-400/30">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400/15 text-emerald-300 border border-emerald-400/30">
                   <CheckCircle2 className="w-3 h-3 mr-1" />
                   Verified
                 </span>
               </div>
 
-              <div className="flex items-center space-x-3 text-xs sm:text-sm text-slate-300 mt-1 flex-wrap gap-y-1">
+              <div className="flex items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-slate-300 mt-1.5 flex-wrap">
                 <span className="flex items-center space-x-1.5">
-                  <Mail className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                  <span>{currentUser?.email}</span>
+                  <Mail className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="truncate">{currentUser?.email}</span>
                 </span>
-                <span>•</span>
+                {currentUser?.whatsapp_number && (
+                  <>
+                    <span className="text-slate-600">•</span>
+                    <span className="flex items-center space-x-1.5 text-emerald-300 font-medium">
+                      <Phone className="w-3.5 h-3.5 shrink-0" />
+                      <span>{currentUser.whatsapp_number}</span>
+                    </span>
+                  </>
+                )}
+                <span className="text-slate-600">•</span>
                 <span className="flex items-center space-x-1.5 text-slate-400">
                   <Calendar className="w-3.5 h-3.5 shrink-0" />
                   <span>Member since {formatFullDate(currentUser?.created_at).split(",")[0]}</span>
@@ -303,9 +387,9 @@ export function ProfileTab() {
           </div>
 
           {/* Right Plan Badge & Quick Links */}
-          <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2.5 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-white/10">
-            <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15">
-              <Zap className="w-4 h-4 text-amber-400 fill-amber-400" />
+          <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2.5 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-white/10">
+            <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-xl bg-emerald-500/10 backdrop-blur-md border border-emerald-400/25">
+              <Zap className="w-4 h-4 text-emerald-400 fill-emerald-400" />
               <span className="text-xs font-bold uppercase tracking-wide text-white">
                 {currentUser?.subscription_tier || "free"} Plan
               </span>
@@ -323,14 +407,14 @@ export function ProfileTab() {
             <div className="flex items-center space-x-2">
               <Link
                 href="/billing"
-                className="text-xs font-semibold text-indigo-300 hover:text-white px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center space-x-1.5"
+                className="text-xs font-semibold text-emerald-300 hover:text-white px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/25 transition flex items-center space-x-1.5"
               >
                 <CreditCard className="w-3.5 h-3.5" />
-                <span>Billing & Plans</span>
+                <span>Billing &amp; Plans</span>
               </Link>
               <Link
                 href="/settings"
-                className="text-xs font-semibold text-slate-300 hover:text-white px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center space-x-1.5"
+                className="text-xs font-semibold text-slate-200 hover:text-white px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center space-x-1.5"
               >
                 <Settings className="w-3.5 h-3.5" />
                 <span>Site Settings</span>
@@ -340,49 +424,469 @@ export function ProfileTab() {
         </div>
       </div>
 
-      {/* Grid: 2 Columns on Desktop */}
+      {/* ── ACCOUNT SNAPSHOT KPI STRIP ───────────────────────────────────── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* KPI 1: Projects Created */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm hover:border-emerald-200 transition">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Projects Created
+            </span>
+            <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+              <FolderKanban className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="text-2xl font-black text-slate-900">{projectSummary.totalProjects}</span>
+            <span className="text-sm font-semibold text-slate-400">/ {maxProjects}</span>
+          </div>
+          <div className="mt-2.5 space-y-1">
+            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  projectSlotPercent >= 100 ? "bg-amber-500" : "bg-emerald-500"
+                }`}
+                style={{ width: `${projectSlotPercent}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 font-medium">
+              {remainingProjectSlots > 0
+                ? `${remainingProjectSlots} project ${remainingProjectSlots === 1 ? "slot" : "slots"} available`
+                : "Plan project limit reached"}
+            </p>
+          </div>
+        </div>
+
+        {/* KPI 2: Connected WordPress Sites */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm hover:border-emerald-200 transition">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Connected Sites
+            </span>
+            <div className="p-2 rounded-xl bg-teal-50 text-teal-600">
+              <Globe className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="text-2xl font-black text-slate-900">{projectSummary.connectedSitesCount}</span>
+            <span className="text-xs font-semibold text-slate-400">
+              of {projectSummary.totalProjects} {projectSummary.totalProjects === 1 ? "project" : "projects"}
+            </span>
+          </div>
+          <div className="mt-3 flex items-center gap-1.5 text-[11px] font-medium">
+            {projectSummary.activeCronCount > 0 ? (
+              <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                {projectSummary.activeCronCount} auto-posting live
+              </span>
+            ) : (
+              <span className="text-slate-500">No active auto-post schedules</span>
+            )}
+          </div>
+        </div>
+
+        {/* KPI 3: Monthly Article Quota */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm hover:border-emerald-200 transition">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Monthly Quota
+            </span>
+            <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+              <Zap className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="text-2xl font-black text-slate-900">{used}</span>
+            <span className="text-sm font-semibold text-slate-400">/ {quota}</span>
+          </div>
+          <div className="mt-2.5 space-y-1">
+            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  quotaPercent >= 100
+                    ? "bg-rose-500"
+                    : quotaPercent >= 80
+                    ? "bg-amber-500"
+                    : "bg-emerald-500"
+                }`}
+                style={{ width: `${quotaPercent}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 font-medium">
+              <strong className="text-slate-700">{quotaRemaining}</strong> articles remaining this cycle
+            </p>
+          </div>
+        </div>
+
+        {/* KPI 4: Published Output */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm hover:border-emerald-200 transition">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Published Content
+            </span>
+            <div className="p-2 rounded-xl bg-slate-100 text-slate-700">
+              <Layers className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="text-2xl font-black text-emerald-700">{projectSummary.totalPublished}</span>
+            <span className="text-xs font-semibold text-slate-400">posts live</span>
+          </div>
+          <p className="mt-3 text-[11px] text-slate-500 font-medium">
+            Across <strong className="text-slate-700">{projectSummary.totalKeywords}</strong> total queued keywords
+          </p>
+        </div>
+      </div>
+
+      {/* ── MY PROJECTS & CONNECTED WORDPRESS SITES SECTION ──────────────── */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-emerald-50/50 via-white to-teal-50/40">
+          <div className="flex items-start sm:items-center space-x-3">
+            <div className="p-2.5 bg-emerald-600 text-white rounded-xl shadow-sm shadow-emerald-600/20 shrink-0">
+              <FolderKanban className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+                  My Projects &amp; Connected Sites
+                </h2>
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  {projectSummary.totalProjects} / {maxProjects} Projects
+                </span>
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                  {projectSummary.connectedSitesCount} Connected
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                All workspaces under your account, their connected WordPress domains, automation cadence, and publishing progress.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => refreshProjects()}
+              disabled={projectsLoading}
+              className="border-slate-200 text-slate-600 hover:text-emerald-700 hover:border-emerald-300 h-9 text-xs font-semibold"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${projectsLoading ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+
+            {canCreateMore ? (
+              <Link
+                href="/settings"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 transition h-9"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add / Connect Site</span>
+              </Link>
+            ) : (
+              <Link
+                href="/billing"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-emerald-700 shadow-sm transition h-9"
+              >
+                <Zap className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Upgrade for More Projects</span>
+              </Link>
+            )}
+          </div>
+        </div>
+
+        <div className="p-5 sm:p-6">
+          {projectsLoading && projects.length === 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="h-44 rounded-xl border border-slate-200 bg-slate-50/70 animate-pulse p-5"
+                />
+              ))}
+            </div>
+          ) : projects.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-8 text-center">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3 border border-emerald-100">
+                <Globe className="w-6 h-6" />
+              </div>
+              <h3 className="text-sm font-bold text-slate-900">No projects created yet</h3>
+              <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                Connect your first WordPress site to start publishing SEO-optimized articles on autopilot. Your current{" "}
+                <span className="capitalize font-semibold text-slate-700">{currentUser?.subscription_tier || "free"}</span>{" "}
+                plan supports up to <strong className="text-slate-800">{maxProjects}</strong>{" "}
+                {maxProjects === 1 ? "project" : "projects"}.
+              </p>
+              <Link
+                href="/settings"
+                className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-sm"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Connect Your First WordPress Site</span>
+              </Link>
+            </div>
+          ) : (
+            <div
+              className={`grid grid-cols-1 ${
+                projects.length > 1 ? "md:grid-cols-2" : ""
+              } gap-4`}
+            >
+              {projects.map((proj) => {
+                const domain = getCleanDomain(proj.wp_base_url);
+                const isConnected = Boolean(domain);
+                const isActive = activeProject?.id === proj.id;
+                const totalKw = proj.keywords_count ?? 0;
+                const pubKw = proj.published_count ?? 0;
+
+                return (
+                  <div
+                    key={proj.id}
+                    className={`group rounded-2xl border p-4 sm:p-5 transition-all flex flex-col justify-between gap-4 ${
+                      isActive
+                        ? "border-emerald-300 bg-gradient-to-br from-emerald-50/50 via-white to-white shadow-sm ring-1 ring-emerald-500/15"
+                        : "border-slate-200/90 bg-white hover:border-emerald-300/80 hover:shadow-sm"
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      {/* Card Header: Name + Status Badges */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start space-x-3 min-w-0">
+                          <div
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                              isConnected
+                                ? "bg-emerald-50 text-emerald-600 border-emerald-200"
+                                : "bg-amber-50 text-amber-600 border-amber-200"
+                            }`}
+                          >
+                            <Globe className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h3 className="text-sm font-extrabold text-slate-900 truncate">
+                                {proj.name}
+                              </h3>
+                              {isActive && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">
+                                  Active
+                                </span>
+                              )}
+                              {proj.is_default && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                  Default
+                                </span>
+                              )}
+                            </div>
+
+                            {isConnected ? (
+                              <a
+                                href={getClickableUrl(proj.wp_base_url)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline truncate max-w-full"
+                              >
+                                <span className="truncate">{domain}</span>
+                                <ExternalLink className="w-3 h-3 shrink-0" />
+                              </a>
+                            ) : (
+                              <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-amber-700">
+                                <AlertTriangle className="w-3 h-3 shrink-0" />
+                                <span>WordPress URL not configured yet</span>
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 border ${
+                            isConnected
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-amber-50 text-amber-700 border-amber-200"
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              isConnected
+                                ? proj.is_automation_enabled
+                                  ? "bg-emerald-500 animate-pulse"
+                                  : "bg-emerald-500"
+                                : "bg-amber-500"
+                            }`}
+                          />
+                          {isConnected ? "Connected" : "Pending Setup"}
+                        </span>
+                      </div>
+
+                      {/* Metadata Grid */}
+                      <div className="grid grid-cols-3 gap-2 text-[11px]">
+                        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                          <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide flex items-center gap-1">
+                            <Radio className="w-3 h-3 text-emerald-600" />
+                            <span>Automation</span>
+                          </div>
+                          <div className="mt-1 font-bold text-slate-800 truncate">
+                            {proj.is_automation_enabled ? (
+                              <span className="text-emerald-700">Auto • {proj.daily_quota || 1}/day</span>
+                            ) : (
+                              <span className="text-slate-500">Paused</span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                          <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide flex items-center gap-1">
+                            <Cpu className="w-3 h-3 text-teal-600" />
+                            <span>AI &amp; Mode</span>
+                          </div>
+                          <div className="mt-1 font-bold text-slate-800 capitalize truncate">
+                            {proj.ai_provider || "gemini"} •{" "}
+                            {proj.publish_posture === "auto_publish" ? "Live" : "Draft"}
+                          </div>
+                        </div>
+
+                        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                          <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide flex items-center gap-1">
+                            <ListTodo className="w-3 h-3 text-slate-500" />
+                            <span>Keywords</span>
+                          </div>
+                          <div className="mt-1 font-bold text-slate-800 truncate">
+                            <span className="text-emerald-700">{pubKw}</span> / {totalKw} live
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Secondary line: WP API User + Last Run */}
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 px-0.5 flex-wrap gap-2">
+                        <span>
+                          WP User:{" "}
+                          <strong className="font-mono text-slate-700">
+                            {proj.wp_api_user || "—"}
+                          </strong>
+                        </span>
+                        <span>
+                          Last run:{" "}
+                          <strong className="text-slate-700">
+                            {proj.last_run_at ? formatRelativeTime(proj.last_run_at) : "Never"}
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Card Footer Actions */}
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSwitchProject(proj, "/settings")}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition"
+                        >
+                          <Settings className="w-3.5 h-3.5" />
+                          <span>Site Settings</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSwitchProject(proj, "/keywords")}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition"
+                        >
+                          <ListTodo className="w-3.5 h-3.5" />
+                          <span>Keywords</span>
+                        </button>
+                      </div>
+
+                      {!isActive ? (
+                        <button
+                          type="button"
+                          onClick={() => handleSwitchProject(proj)}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800 px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 transition"
+                        >
+                          <span>Switch Workspace</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 px-2 py-1">
+                          <CheckCircle className="w-3.5 h-3.5" />
+                          <span>Current Workspace</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── MAIN 2-COLUMN GRID: PROFILE & SECURITY | SUBSCRIPTION & ACTIVE SITE ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column (7 cols): Personal Info & Password Settings */}
         <div className="lg:col-span-7 space-y-6">
           {/* Card 1: Personal Details */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm">
             <div className="flex items-center space-x-2.5 pb-4 border-b border-slate-100">
-              <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
+              <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-100">
                 <User className="w-5 h-5" />
               </div>
               <div>
                 <h2 className="text-base font-bold text-slate-900">Personal Information</h2>
-                <p className="text-xs text-slate-500">Update your display name and review account identification.</p>
+                <p className="text-xs text-slate-500">
+                  Update your display name, WhatsApp contact, and review account identification.
+                </p>
               </div>
             </div>
 
             <form onSubmit={handleUpdateName} className="space-y-4 mt-5">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Full Name</label>
-                <div className="flex items-center gap-2">
+                <Input
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Enter your full name"
+                  className="text-sm font-medium focus-visible:ring-emerald-500"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center justify-between">
+                  <span>WhatsApp Number</span>
+                  <span className="text-[11px] font-normal text-slate-400">Include country code (e.g. +91)</span>
+                </label>
+                <div className="relative">
                   <Input
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Enter your full name"
-                    className="text-sm font-medium"
-                    required
+                    type="tel"
+                    value={whatsappNumber}
+                    onChange={(e) => setWhatsappNumber(e.target.value)}
+                    placeholder="+91 98765 43210"
+                    className="text-sm font-medium pl-9 focus-visible:ring-emerald-500"
                   />
-                  <Button
-                    type="submit"
-                    disabled={isUpdatingName || fullName.trim() === (currentUser?.full_name || "")}
-                    className="bg-indigo-600 hover:bg-indigo-700 text-white shrink-0 font-bold"
-                  >
-                    {isUpdatingName ? (
-                      <>
-                        <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                        <span>Saving...</span>
-                      </>
-                    ) : (
-                      <span>Save Name</span>
-                    )}
-                  </Button>
+                  <Phone className="w-4 h-4 text-emerald-600 absolute left-3 top-3 pointer-events-none" />
                 </div>
+                <span className="text-[11px] text-slate-400 mt-1 block">
+                  Add your WhatsApp number for priority live support and publishing assistance.
+                </span>
+              </div>
+
+              <div className="flex items-center justify-end">
+                <Button
+                  type="submit"
+                  disabled={
+                    isUpdatingName ||
+                    (fullName.trim() === (currentUser?.full_name || "") &&
+                      whatsappNumber.trim() === (currentUser?.whatsapp_number || ""))
+                  }
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 font-bold shadow-sm shadow-emerald-600/20"
+                >
+                  {isUpdatingName ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <span>Save Profile Changes</span>
+                  )}
+                </Button>
               </div>
 
               <div>
@@ -405,7 +909,9 @@ export function ProfileTab() {
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Account Role</label>
                   <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 flex items-center justify-between">
-                    <span className="capitalize">{currentUser?.role === "admin" ? "Platform Administrator" : "Standard Tenant"}</span>
+                    <span className="capitalize">
+                      {currentUser?.role === "admin" ? "Platform Administrator" : "Standard Tenant"}
+                    </span>
                     <Badge variant={currentUser?.role === "admin" ? "warning" : "outline"} className="text-[10px]">
                       {currentUser?.role || "user"}
                     </Badge>
@@ -419,7 +925,7 @@ export function ProfileTab() {
                     <button
                       type="button"
                       onClick={handleCopyUserId}
-                      className="text-slate-400 hover:text-indigo-600 p-0.5 rounded transition"
+                      className="text-slate-400 hover:text-emerald-600 p-0.5 rounded transition"
                       title="Copy User ID"
                     >
                       {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -430,7 +936,7 @@ export function ProfileTab() {
 
               <div className="pt-2 text-[11px] text-slate-400 border-t border-slate-100 flex items-center justify-between flex-wrap gap-2">
                 <span>
-                  Account created: <strong>{formatFullDate(currentUser?.created_at)}</strong>
+                  Account created: <strong className="text-slate-600">{formatFullDate(currentUser?.created_at)}</strong>
                 </span>
                 <span>({formatRelativeTime(currentUser?.created_at)})</span>
               </div>
@@ -440,12 +946,12 @@ export function ProfileTab() {
           {/* Card 2: Security & Password Management */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm">
             <div className="flex items-center space-x-2.5 pb-4 border-b border-slate-100">
-              <div className="p-2 bg-amber-50 text-amber-600 rounded-xl">
+              <div className="p-2 bg-amber-50 text-amber-600 rounded-xl border border-amber-100">
                 <KeyRound className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-slate-900">Security & Password</h2>
-                <p className="text-xs text-slate-500">Change your password to keep your SaaS account secure.</p>
+                <h2 className="text-base font-bold text-slate-900">Security &amp; Password</h2>
+                <p className="text-xs text-slate-500">Change your password to keep your WPAutoPoster account secure.</p>
               </div>
             </div>
 
@@ -458,7 +964,7 @@ export function ProfileTab() {
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     placeholder="Enter your current password"
-                    className="pr-10 text-sm"
+                    className="pr-10 text-sm focus-visible:ring-emerald-500"
                     required
                   />
                   <button
@@ -480,7 +986,7 @@ export function ProfileTab() {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="At least 6 characters"
-                      className="pr-10 text-sm"
+                      className="pr-10 text-sm focus-visible:ring-emerald-500"
                       required
                     />
                     <button
@@ -500,7 +1006,7 @@ export function ProfileTab() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Repeat new password"
-                    className="text-sm"
+                    className="text-sm focus-visible:ring-emerald-500"
                     required
                   />
                 </div>
@@ -508,7 +1014,10 @@ export function ProfileTab() {
 
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-[11px] text-slate-500 space-y-1">
                 <span className="font-semibold text-slate-700">Security Guideline:</span>
-                <p>Use a strong passphrase containing uppercase, lowercase, numbers, and symbols. Changing password updates your credentials across all active devices.</p>
+                <p>
+                  Use a strong passphrase containing uppercase, lowercase, numbers, and symbols. Changing your password
+                  updates your credentials across all active devices.
+                </p>
               </div>
 
               <div className="flex justify-end pt-2">
@@ -534,23 +1043,23 @@ export function ProfileTab() {
           </div>
         </div>
 
-        {/* Right Column (5 cols): Subscription, Site, Telemetry */}
+        {/* Right Column (5 cols): Subscription & Active Workspace Telemetry */}
         <div className="lg:col-span-5 space-y-6">
           {/* Card 3: Subscription & Quota Usage */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center space-x-2.5">
-                <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+                <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-100">
                   <Zap className="w-5 h-5 fill-emerald-600" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">Subscription & Quota</h2>
-                  <p className="text-xs text-slate-500">Current billing cycle & article allowance.</p>
+                  <h2 className="text-base font-bold text-slate-900">Subscription &amp; Quota</h2>
+                  <p className="text-xs text-slate-500">Current billing cycle &amp; publishing limits.</p>
                 </div>
               </div>
               <Link
                 href="/billing"
-                className="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center space-x-1"
+                className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center space-x-1"
               >
                 <span>Plans</span>
                 <ExternalLink className="w-3 h-3" />
@@ -558,14 +1067,14 @@ export function ProfileTab() {
             </div>
 
             <div className="mt-5 space-y-4">
-              <div className="p-4 bg-gradient-to-br from-indigo-50/80 via-white to-violet-50/80 rounded-xl border border-indigo-100 space-y-3">
+              <div className="p-4 bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/70 rounded-xl border border-emerald-200/80 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-600 uppercase tracking-wide">
                     Active Plan
                   </span>
-                  <Badge variant={currentUser?.subscription_tier === "agency" ? "default" : "info"} className="capitalize font-bold text-xs">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold capitalize bg-emerald-600 text-white shadow-sm">
                     {currentUser?.subscription_tier || "free"} Plan
-                  </Badge>
+                  </span>
                 </div>
 
                 <div className="flex items-baseline space-x-2">
@@ -573,13 +1082,13 @@ export function ProfileTab() {
                   <span className="text-xs text-slate-500 font-medium">articles / 1-month cycle</span>
                 </div>
 
-                {/* Progress Bar */}
+                {/* Article Quota Progress Bar */}
                 <div className="space-y-1.5 pt-1">
                   <div className="flex justify-between text-xs font-mono font-medium text-slate-600">
                     <span>
                       {used} used ({quotaPercent}%)
                     </span>
-                    <span className="text-slate-900 font-bold">{Math.max(0, quota - used)} remaining</span>
+                    <span className="text-slate-900 font-bold">{quotaRemaining} remaining</span>
                   </div>
                   <div className="w-full bg-slate-200/80 rounded-full h-2 overflow-hidden">
                     <div
@@ -596,11 +1105,21 @@ export function ProfileTab() {
                 </div>
               </div>
 
-              {/* Expiry Details */}
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 text-xs space-y-2">
+              {/* Plan Limits & Expiry Details */}
+              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 text-xs space-y-2.5">
                 <div className="flex items-center justify-between text-slate-700">
                   <span className="flex items-center space-x-1.5 font-medium">
-                    <Calendar className="w-3.5 h-3.5 text-indigo-500" />
+                    <FolderKanban className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Project Allowance:</span>
+                  </span>
+                  <strong className="text-slate-900">
+                    {projectSummary.totalProjects} / {maxProjects} {maxProjects === 1 ? "site" : "sites"}
+                  </strong>
+                </div>
+
+                <div className="flex items-center justify-between text-slate-700">
+                  <span className="flex items-center space-x-1.5 font-medium">
+                    <Calendar className="w-3.5 h-3.5 text-emerald-600" />
                     <span>Cycle Expiry / Renewal:</span>
                   </span>
                   <strong className="text-slate-900">{formattedReset || "Monthly Rolling"}</strong>
@@ -608,7 +1127,7 @@ export function ProfileTab() {
 
                 <div className="flex items-center justify-between text-slate-700">
                   <span className="flex items-center space-x-1.5 font-medium">
-                    <Clock className="w-3.5 h-3.5 text-indigo-500" />
+                    <Clock className="w-3.5 h-3.5 text-emerald-600" />
                     <span>Cycle Status:</span>
                   </span>
                   <span
@@ -625,7 +1144,7 @@ export function ProfileTab() {
 
               <Link
                 href="/billing"
-                className="w-full inline-flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md shadow-indigo-600/20 transition"
+                className="w-full inline-flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/20 transition"
               >
                 <Zap className="w-3.5 h-3.5 fill-white" />
                 <span>{isExpired ? "Renew Subscription" : "Upgrade Plan & Add Credits"}</span>
@@ -633,21 +1152,23 @@ export function ProfileTab() {
             </div>
           </div>
 
-          {/* Card 4: Connected WordPress Site & Automation */}
+          {/* Card 4: Active Workspace Snapshot */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center space-x-2.5">
-                <div className="p-2 bg-blue-50 text-blue-600 rounded-xl">
+                <div className="p-2 bg-teal-50 text-teal-600 rounded-xl border border-teal-100">
                   <Globe className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">WordPress & Automation</h2>
-                  <p className="text-xs text-slate-500">Live integration & scheduled posting status.</p>
+                  <h2 className="text-base font-bold text-slate-900">Active Workspace</h2>
+                  <p className="text-xs text-slate-500">
+                    {activeProject?.name || "Currently selected WordPress integration"}
+                  </p>
                 </div>
               </div>
               <Link
                 href="/settings"
-                className="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center space-x-1"
+                className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center space-x-1"
               >
                 <span>Edit</span>
                 <ExternalLink className="w-3 h-3" />
@@ -655,18 +1176,18 @@ export function ProfileTab() {
             </div>
 
             <div className="mt-5 space-y-3 text-xs">
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                <div className="flex items-center justify-between">
+              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-slate-500 font-medium">Connected Site:</span>
-                  {siteDomain ? (
+                  {activeSiteDomain ? (
                     <a
-                      href={settings?.wp_base_url?.startsWith("http") ? settings?.wp_base_url : `https://${settings?.wp_base_url}`}
+                      href={getClickableUrl(activeSiteUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-bold text-indigo-600 hover:text-indigo-800 flex items-center space-x-1"
+                      className="font-bold text-emerald-700 hover:text-emerald-800 flex items-center space-x-1 truncate"
                     >
-                      <span>{siteDomain}</span>
-                      <ExternalLink className="w-3 h-3" />
+                      <span className="truncate">{activeSiteDomain}</span>
+                      <ExternalLink className="w-3 h-3 shrink-0" />
                     </a>
                   ) : (
                     <span className="text-slate-400 italic">Not connected</span>
@@ -675,31 +1196,38 @@ export function ProfileTab() {
 
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 font-medium">API Username:</span>
-                  <span className="font-mono text-slate-800 font-semibold">{settings?.wp_api_user || "—"}</span>
+                  <span className="font-mono text-slate-800 font-semibold">{activeApiUser || "—"}</span>
                 </div>
 
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 font-medium">AI Engine:</span>
-                  <Badge variant="outline" className="text-[10px] capitalize font-semibold">
-                    {settings?.ai_provider || "gemini"}
+                  <Badge variant="outline" className="text-[10px] capitalize font-semibold border-emerald-200 text-emerald-800 bg-emerald-50/60">
+                    {activeAiProvider}
                   </Badge>
                 </div>
 
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 font-medium">Publish Posture:</span>
                   <span className="font-semibold text-slate-700">
-                    {settings?.publish_posture === "auto_publish" ? "Auto Publish Live" : "Draft in WP"}
+                    {activePosture === "auto_publish" ? "Auto Publish Live" : "Draft in WP"}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between pt-1 border-t border-slate-200">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-medium">Last Auto Run:</span>
+                  <span className="font-semibold text-slate-700">
+                    {activeLastRun ? formatRelativeTime(activeLastRun) : "No runs yet"}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-slate-200/80">
                   <span className="text-slate-500 font-medium">Auto-Posting Cron:</span>
-                  {settings?.is_automation_enabled ? (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                      Active • {settings.daily_quota || 1}/day
+                  {activeCronEnabled ? (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                      Active • {activeDailyQuota}/day
                     </span>
                   ) : (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">
                       Paused / Off
                     </span>
                   )}
@@ -707,19 +1235,19 @@ export function ProfileTab() {
               </div>
 
               {/* Keyword Stats summary */}
-              {stats && (
+              {!loading && stats && (
                 <div className="grid grid-cols-3 gap-2 pt-1 text-center">
                   <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200">
                     <div className="text-lg font-black text-slate-900">{stats.total_keywords}</div>
-                    <div className="text-[10px] text-slate-500 font-medium">Total In Queue</div>
+                    <div className="text-[10px] text-slate-500 font-medium">Total Queue</div>
                   </div>
                   <div className="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200">
                     <div className="text-lg font-black text-emerald-700">{stats.published_keywords}</div>
-                    <div className="text-[10px] text-emerald-700 font-medium">Published Posts</div>
+                    <div className="text-[10px] text-emerald-700 font-medium">Published</div>
                   </div>
-                  <div className="p-2.5 bg-indigo-50 rounded-xl border border-indigo-200">
-                    <div className="text-lg font-black text-indigo-700">{stats.planned_keywords}</div>
-                    <div className="text-[10px] text-indigo-700 font-medium">Planned Next</div>
+                  <div className="p-2.5 bg-teal-50 rounded-xl border border-teal-200">
+                    <div className="text-lg font-black text-teal-700">{stats.planned_keywords}</div>
+                    <div className="text-[10px] text-teal-700 font-medium">Planned</div>
                   </div>
                 </div>
               )}

@@ -7,7 +7,7 @@ interface AuthContextType {
   user: UserProfile | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<UserProfile>;
-  register: (email: string, password: string, fullName: string) => Promise<UserProfile>;
+  register: (email: string, password: string, fullName: string, whatsappNumber?: string) => Promise<UserProfile>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -50,10 +50,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return data.user;
   };
 
-  const register = async (email: string, password: string, fullName: string) => {
+  const register = async (email: string, password: string, fullName: string, whatsappNumber?: string) => {
     const data = await apiFetch<{ user: UserProfile; token: string }>("/api/auth/register", {
       method: "POST",
-      body: { email, password, full_name: fullName } as any,
+      body: {
+        email,
+        password,
+        full_name: fullName,
+        whatsapp_number: whatsappNumber?.trim() || "",
+      } as any,
     });
     setAuthToken(data.token);
     setUser(data.user);

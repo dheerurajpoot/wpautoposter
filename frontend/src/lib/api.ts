@@ -2,6 +2,7 @@ export interface UserProfile {
   id: string;
   email: string;
   full_name: string;
+  whatsapp_number?: string;
   role: 'user' | 'admin';
   subscription_tier: 'free' | 'starter' | 'pro' | 'agency' | 'custom';
   subscription_status: 'active' | 'expired' | 'pending_approval' | 'canceled';
@@ -12,6 +13,17 @@ export interface UserProfile {
   created_at: string;
 }
 
+export interface AdminUserSiteSummary {
+  id: string;
+  name: string;
+  wp_base_url: string;
+  wp_api_user: string;
+  is_wp_configured: boolean;
+  is_automation_enabled: boolean;
+  daily_quota: number;
+  is_default: boolean;
+}
+
 export interface AdminUserRecord extends UserProfile {
   wp_base_url?: string;
   is_automation_enabled?: boolean;
@@ -19,6 +31,104 @@ export interface AdminUserRecord extends UserProfile {
   ai_provider?: string;
   total_keywords?: number;
   published_keywords?: number;
+  planned_keywords?: number;
+  failed_keywords?: number;
+  projects_count?: number;
+  connected_sites_count?: number;
+  failed_runs_count?: number;
+  latest_error?: string | null;
+  latest_error_at?: string | null;
+  sites?: AdminUserSiteSummary[];
+}
+
+export interface AdminKeywordRecord extends KeywordRecord {
+  project_id?: string | null;
+  user_email: string;
+  user_full_name: string;
+  user_tier: string;
+  user_suspended: boolean;
+  project_name: string;
+  wp_base_url: string;
+  is_automation_enabled: boolean;
+  daily_quota: number;
+  cron_schedule: string;
+  cron_timezone: string;
+  publish_posture: string;
+  executed_at?: string | null;
+  next_run_at?: string | null;
+}
+
+export interface AdminSiteErrorEntry {
+  source: 'pipeline_run' | 'keyword';
+  keyword: string;
+  message: string;
+  timestamp: string;
+  keyword_id?: string | null;
+}
+
+export interface AdminSiteRecord {
+  id: string;
+  user_id: string;
+  user_email: string;
+  user_full_name: string;
+  user_tier: string;
+  user_status: string;
+  user_suspended: boolean;
+  name: string;
+  wp_base_url: string;
+  wp_api_user: string;
+  has_wp_url: boolean;
+  has_wp_user: boolean;
+  has_wp_password: boolean;
+  is_wp_configured: boolean;
+  ai_provider: string;
+  has_custom_ai_key: boolean;
+  publish_posture: string;
+  daily_quota: number;
+  cron_schedule: string;
+  cron_timezone: string;
+  is_automation_enabled: boolean;
+  is_default: boolean;
+  last_run_at: string | null;
+  next_run_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  total_keywords: number;
+  planned_keywords: number;
+  published_keywords: number;
+  drafted_keywords: number;
+  failed_keywords: number;
+  in_progress_keywords: number;
+  failed_runs_count: number;
+  total_runs_count: number;
+  latest_run_status: string | null;
+  latest_run_at: string | null;
+  latest_success_at?: string | null;
+  latest_error: string | null;
+  latest_error_at: string | null;
+  latest_error_keyword: string | null;
+  has_active_error?: boolean;
+  recent_errors: AdminSiteErrorEntry[];
+  resolved_errors?: AdminSiteErrorEntry[];
+}
+
+export interface AdminSiteTestResult {
+  ok: boolean;
+  status?: number;
+  latencyMs?: number;
+  message?: string;
+  wpUser?: { id?: number; name?: string; slug?: string };
+  errorCategory?: string;
+  error?: string;
+  testedAt?: string;
+}
+
+export interface AdminUserFullDetails {
+  profile: UserProfile;
+  sites: AdminSiteRecord[];
+  recentRuns: PipelineRunRecord[];
+  recentKeywords: KeywordRecord[];
+  payments: PaymentRecord[];
 }
 
 export interface UserSettings {
@@ -73,7 +183,7 @@ export interface KeywordRecord {
   last_error?: string | null;
   created_at: string;
   updated_at?: string;
-  executed_at?: string;
+  executed_at?: string | null;
 }
 
 export interface UserPromptRecord {
@@ -108,7 +218,29 @@ export interface PaymentRecord {
   crypto_network?: string;
   crypto_tx_hash?: string;
   crypto_wallet_sent_from?: string;
+  admin_verification_notes?: string;
+  verified_at?: string;
   created_at: string;
+}
+
+export interface AdminPaymentRecord extends PaymentRecord {
+  user_email: string;
+  user_full_name: string;
+  user_current_tier: string;
+  user_subscription_status: string;
+  explorer_url?: string | null;
+}
+
+export interface AdminPaymentsStats {
+  totalTransactions: number;
+  pendingCount: number;
+  pendingCryptoCount: number;
+  completedCount: number;
+  rejectedOrFailedCount: number;
+  totalRevenueINR: number;
+  totalRevenueUSDT: number;
+  activeSubscribersCount: number;
+  expiredSubscribersCount: number;
 }
 
 export interface PipelineRunRecord {
@@ -165,14 +297,6 @@ export function getActiveProjectId(): string | null {
 export function setActiveProjectId(projectId: string) {
   if (typeof window === 'undefined') return;
   localStorage.setItem('wcap_active_project_id', projectId);
-}
-
-export interface AdminMetrics {
-  totalUsers: number;
-  paidUsers: number;
-  totalRevenueINR: number;
-  totalRevenueUSDT: number;
-  totalArticlesGenerated: number;
 }
 
 // ── API CLIENT WRAPPER ──────────────────────────────────────────────

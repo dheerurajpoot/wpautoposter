@@ -136,7 +136,7 @@ export function requireAdmin(req: Request, res: Response, next: Function) {
 
 authRouter.post('/register', async (req: Request, res: Response) => {
     try {
-        const { email, password, full_name } = req.body;
+        const { email, password, full_name, whatsapp_number } = req.body;
         if (!email || !password) {
             res.status(400).json({ error: 'Email and password are required' });
             return;
@@ -148,7 +148,15 @@ authRouter.post('/register', async (req: Request, res: Response) => {
             return;
         }
 
-        const user = await tenantStore.createUser(email, password, full_name || email.split('@')[0], 'user', 'free');
+        const cleanWhatsapp = typeof whatsapp_number === 'string' ? whatsapp_number.trim() : '';
+        const user = await tenantStore.createUser(
+            email,
+            password,
+            full_name || email.split('@')[0],
+            'user',
+            'free',
+            cleanWhatsapp
+        );
         const token = createSession(user.id);
 
         res.json({ user, token });
@@ -236,12 +244,19 @@ authRouter.get('/profile', requireAuth, async (req: Request, res: Response) => {
 authRouter.put('/profile', requireAuth, async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
-        const { full_name, current_password, new_password } = req.body;
+        const { full_name, whatsapp_number, current_password, new_password } = req.body;
 
-        // 1. Update Full Name if provided
+        // 1. Update Full Name and/or WhatsApp Number if provided
         let updatedUser = user;
+        const profileUpdates: { full_name?: string; whatsapp_number?: string } = {};
         if (typeof full_name === 'string' && full_name.trim().length > 0) {
-            updatedUser = await tenantStore.updateUserProfile(user.id, { full_name: full_name.trim() });
+            profileUpdates.full_name = full_name.trim();
+        }
+        if (typeof whatsapp_number === 'string') {
+            profileUpdates.whatsapp_number = whatsapp_number.trim();
+        }
+        if (Object.keys(profileUpdates).length > 0) {
+            updatedUser = await tenantStore.updateUserProfile(user.id, profileUpdates);
         }
 
         // 2. Handle Password Change if requested

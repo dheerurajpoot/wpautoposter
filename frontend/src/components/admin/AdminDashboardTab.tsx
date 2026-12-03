@@ -21,11 +21,11 @@ import {
   AlertCircle,
   Clock,
   ArrowRight,
-  TrendingUp,
   Database,
   Layers,
   Settings,
   Sparkles,
+  CalendarClock,
 } from "lucide-react";
 
 interface AdminOverviewData {
@@ -122,10 +122,10 @@ export function AdminDashboardTab() {
               <span>Refresh Telemetry</span>
             </Button>
 
-            <Link href="/admin/crypto">
+            <Link href="/admin/subscriptions">
               <Button className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4 py-2.5 rounded-xl shadow-lg shadow-amber-500/20 flex items-center space-x-2">
-                <Wallet className="w-4 h-4" />
-                <span>Crypto Approvals</span>
+                <CreditCard className="w-4 h-4" />
+                <span>Subscriptions</span>
                 {(metrics?.pendingCryptoCount ?? 0) > 0 && (
                   <span className="ml-1 px-1.5 py-0.2 bg-slate-900 text-amber-300 text-xs font-black rounded-full">
                     {metrics?.pendingCryptoCount}
@@ -264,50 +264,50 @@ export function AdminDashboardTab() {
       {/* ── QUICK ADMIN ACTIONS ─────────────────────────────────────── */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Link
-          href="/admin/crypto"
-          className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:border-amber-400 hover:shadow-md transition group"
+          href="/admin/keywords"
+          className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:border-emerald-400 hover:shadow-md transition group"
         >
           <div className="flex items-center justify-between">
-            <div className="p-2.5 bg-amber-50 text-amber-600 rounded-xl group-hover:scale-105 transition">
-              <Wallet className="w-5 h-5" />
+            <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl group-hover:scale-105 transition">
+              <CalendarClock className="w-5 h-5" />
             </div>
-            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-amber-600 group-hover:translate-x-1 transition" />
+            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-1 transition" />
           </div>
-          <div className="mt-4 font-bold text-slate-900 text-sm">Crypto Payment Approvals</div>
+          <div className="mt-4 font-bold text-slate-900 text-sm">Keywords &amp; Schedules</div>
           <p className="text-xs text-slate-500 mt-1">
-            Review USDT transaction hashes and approve manual wallet upgrades.
+            Inspect, run, retry, pause, or edit every planned and published keyword platform-wide.
           </p>
         </Link>
 
         <Link
           href="/admin/users"
-          className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:border-indigo-400 hover:shadow-md transition group"
+          className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:border-teal-400 hover:shadow-md transition group"
         >
           <div className="flex items-center justify-between">
-            <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl group-hover:scale-105 transition">
+            <div className="p-2.5 bg-teal-50 text-teal-600 rounded-xl group-hover:scale-105 transition">
               <Users className="w-5 h-5" />
             </div>
-            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-1 transition" />
+            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-teal-600 group-hover:translate-x-1 transition" />
           </div>
-          <div className="mt-4 font-bold text-slate-900 text-sm">User & Quota Management</div>
+          <div className="mt-4 font-bold text-slate-900 text-sm">Users, Sites &amp; Errors</div>
           <p className="text-xs text-slate-500 mt-1">
-            Change subscription tiers, adjust monthly limits, or suspend accounts.
+            Manage tenants, audit connected WordPress sites, diagnose connection errors &amp; run live tests.
           </p>
         </Link>
 
         <Link
-          href="/admin/metrics"
-          className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:border-blue-400 hover:shadow-md transition group"
+          href="/admin/subscriptions"
+          className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:border-amber-400 hover:shadow-md transition group"
         >
           <div className="flex items-center justify-between">
-            <div className="p-2.5 bg-blue-50 text-blue-600 rounded-xl group-hover:scale-105 transition">
-              <TrendingUp className="w-5 h-5" />
+            <div className="p-2.5 bg-amber-50 text-amber-600 rounded-xl group-hover:scale-105 transition">
+              <CreditCard className="w-5 h-5" />
             </div>
-            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-1 transition" />
+            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-amber-600 group-hover:translate-x-1 transition" />
           </div>
-          <div className="mt-4 font-bold text-slate-900 text-sm">Detailed SaaS Analytics</div>
+          <div className="mt-4 font-bold text-slate-900 text-sm">Subscriptions &amp; Transactions</div>
           <p className="text-xs text-slate-500 mt-1">
-            In-depth MRR, churn rate, plan distribution, and subscriber breakdowns.
+            Review all PayU, USDT Crypto &amp; manual transactions, approve upgrades, and manage wallets.
           </p>
         </Link>
       </div>

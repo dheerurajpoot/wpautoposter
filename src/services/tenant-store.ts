@@ -20,6 +20,7 @@ export interface UserProfile {
     id: string;
     email: string;
     full_name: string;
+    whatsapp_number?: string;
     role: 'user' | 'admin';
     subscription_tier: 'free' | 'starter' | 'pro' | 'agency' | 'custom';
     subscription_status: 'active' | 'expired' | 'pending_approval' | 'canceled';
@@ -373,6 +374,17 @@ export class TenantStore {
             if (!runCols.includes('project_id')) {
                 this.sqliteDb.exec('ALTER TABLE pipeline_runs ADD COLUMN project_id TEXT');
             }
+            const profCols = (this.sqliteDb.prepare('PRAGMA table_info(profiles)').all() as any[]).map((c) => c.name);
+            if (!profCols.includes('whatsapp_number')) {
+                this.sqliteDb.exec("ALTER TABLE profiles ADD COLUMN whatsapp_number TEXT DEFAULT ''");
+            }
+            this.sqliteDb.exec(`
+                CREATE TABLE IF NOT EXISTS user_contacts (
+                    user_id TEXT PRIMARY KEY,
+                    whatsapp_number TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+            `);
         } catch (migErr) {
             logger.warn('TenantStore: project_id migration check skipped or failed', { error: String(migErr) });
         }
@@ -477,9 +489,11 @@ export class TenantStore {
         passwordPlain: string,
         fullName: string,
         role: 'user' | 'admin' = 'user',
-        tier: 'free' | 'starter' | 'pro' | 'agency' = 'free'
+        tier: 'free' | 'starter' | 'pro' | 'agency' = 'free',
+        whatsappNumber: string = ''
     ): Promise<UserProfile> {
         const cleanEmail = email.toLowerCase().trim();
+        const cleanWhatsapp = (whatsappNumber || '').trim();
         const quota = tier === 'agency' ? 300 : tier === 'pro' ? 100 : tier === 'starter' ? 30 : 3;
         const resetDate = addOneMonth().toISOString();
 
@@ -490,7 +504,7 @@ export class TenantStore {
                 email: cleanEmail,
                 password: passwordPlain,
                 email_confirm: true,
-                user_metadata: { full_name: fullName, role },
+                user_metadata: { full_name: fullName, role, whatsapp_number: cleanWhatsapp },
             });
 
             if (authError) {
@@ -504,25 +518,43 @@ export class TenantStore {
 
             authUserId = authData.user.id;
 
-            // 2. Ensure Profile exists in Supabase
-            const { data: profile, error: profError } = await this.supabase
+            // 2. Ensure Profile exists in Supabase (gracefully handle if whatsapp_number migration hasn't run yet)
+            const baseProfilePayload = {
+                id: authUserId,
+                email: cleanEmail,
+                full_name: fullName,
+                role,
+                subscription_tier: tier,
+                subscription_status: 'active',
+                monthly_quota: quota,
+                used_this_month: 0,
+                quota_resets_at: resetDate,
+            };
+
+            let { data: profile, error: profError } = await this.supabase
                 .from('profiles')
-                .upsert({
-                    id: authUserId,
-                    email: cleanEmail,
-                    full_name: fullName,
-                    role,
-                    subscription_tier: tier,
-                    subscription_status: 'active',
-                    monthly_quota: quota,
-                    used_this_month: 0,
-                    quota_resets_at: resetDate,
-                })
+                .upsert({ ...baseProfilePayload, whatsapp_number: cleanWhatsapp })
                 .select()
                 .single();
 
+            if (profError && (profError.message.includes('whatsapp_number') || profError.message.includes('schema cache'))) {
+                const retry = await this.supabase
+                    .from('profiles')
+                    .upsert(baseProfilePayload)
+                    .select()
+                    .single();
+                profile = retry.data;
+                profError = retry.error;
+            }
+
             if (profError) {
                 throw new Error(`Failed to save profile in Supabase: ${profError.message}`);
+            }
+
+            if (cleanWhatsapp && this.sqliteDb) {
+                try {
+                    this.sqliteDb.prepare("INSERT OR REPLACE INTO user_contacts (user_id, whatsapp_number, updated_at) VALUES (?, ?, datetime('now'))").run(authUserId, cleanWhatsapp);
+                } catch {}
             }
 
             // 3. Ensure User Settings exist
@@ -551,7 +583,7 @@ export class TenantStore {
                 await this.supabase.from('user_prompts').upsert(promptsToInsert, { onConflict: 'user_id,stage_key' });
             }
 
-            return profile as UserProfile;
+            return { ...(profile as UserProfile), whatsapp_number: (profile as any)?.whatsapp_number || cleanWhatsapp };
         }
 
         // SQLite Local fallback
@@ -567,9 +599,12 @@ export class TenantStore {
                 salt
             );
             this.sqliteDb!.prepare(`
-                INSERT INTO profiles (id, email, full_name, role, subscription_tier, monthly_quota, used_this_month, quota_resets_at)
-                VALUES (?, ?, ?, ?, ?, ?, 0, ?)
-            `).run(id, cleanEmail, fullName, role, tier, quota, resetDate);
+                INSERT INTO profiles (id, email, full_name, whatsapp_number, role, subscription_tier, monthly_quota, used_this_month, quota_resets_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
+            `).run(id, cleanEmail, fullName, cleanWhatsapp, role, tier, quota, resetDate);
+            if (cleanWhatsapp) {
+                this.sqliteDb!.prepare("INSERT OR REPLACE INTO user_contacts (user_id, whatsapp_number, updated_at) VALUES (?, ?, datetime('now'))").run(id, cleanWhatsapp);
+            }
             this.sqliteDb!.prepare('INSERT INTO user_settings (id, user_id) VALUES (?, ?)').run(uuid(), id);
 
             // Copy templates to user_prompts
@@ -723,6 +758,21 @@ export class TenantStore {
             .run(passwordHash, salt, cleanEmail);
     }
 
+    private hydrateWhatsapp(profile: UserProfile): UserProfile {
+        if (profile.whatsapp_number && String(profile.whatsapp_number).trim()) {
+            return profile;
+        }
+        if (this.sqliteDb) {
+            try {
+                const row = this.sqliteDb.prepare('SELECT whatsapp_number FROM user_contacts WHERE user_id = ?').get(profile.id) as any;
+                if (row?.whatsapp_number) {
+                    return { ...profile, whatsapp_number: row.whatsapp_number };
+                }
+            } catch {}
+        }
+        return { ...profile, whatsapp_number: profile.whatsapp_number || '' };
+    }
+
     async getProfile(id: string): Promise<UserProfile | null> {
         let profile: UserProfile | null = null;
         if (this.isSupabase && this.supabase) {
@@ -733,7 +783,8 @@ export class TenantStore {
             profile = row ? { ...row, is_suspended: Boolean(row.is_suspended) } : null;
         }
         if (!profile) return null;
-        return await this.syncSubscriptionExpiry(profile);
+        const synced = await this.syncSubscriptionExpiry(profile);
+        return this.hydrateWhatsapp(synced);
     }
 
     async getAllProfiles(): Promise<UserProfile[]> {
@@ -750,7 +801,8 @@ export class TenantStore {
                 .all() as any[];
             profiles = rows.map((r) => ({ ...r, is_suspended: Boolean(r.is_suspended) }));
         }
-        return Promise.all(profiles.map((p) => this.syncSubscriptionExpiry(p)));
+        const synced = await Promise.all(profiles.map((p) => this.syncSubscriptionExpiry(p)));
+        return synced.map((p) => this.hydrateWhatsapp(p));
     }
 
     async updateProfileTier(userId: string, tier: string, quota: number): Promise<void> {
@@ -787,16 +839,52 @@ export class TenantStore {
             .run(isSuspended ? 1 : 0, userId);
     }
 
-    async updateUserProfile(userId: string, data: { full_name?: string }): Promise<UserProfile | null> {
+    async updateUserProfile(userId: string, data: { full_name?: string; whatsapp_number?: string }): Promise<UserProfile | null> {
+        const metaUpdates: Record<string, any> = {};
+
         if (data.full_name !== undefined) {
             const cleanName = data.full_name.trim();
+            metaUpdates.full_name = cleanName;
             if (this.isSupabase && this.supabase) {
                 await this.supabase.from('profiles').update({ full_name: cleanName }).eq('id', userId);
-                await this.supabase.auth.admin.updateUserById(userId, { user_metadata: { full_name: cleanName } }).catch(() => {});
             } else if (this.sqliteDb) {
                 this.sqliteDb.prepare("UPDATE profiles SET full_name = ?, updated_at = datetime('now') WHERE id = ?").run(cleanName, userId);
             }
         }
+
+        if (data.whatsapp_number !== undefined) {
+            const cleanWhatsapp = data.whatsapp_number.trim();
+            metaUpdates.whatsapp_number = cleanWhatsapp;
+
+            // Always persist in local user_contacts cache so it works even before Supabase SQL migration runs
+            if (this.sqliteDb) {
+                try {
+                    this.sqliteDb
+                        .prepare("INSERT OR REPLACE INTO user_contacts (user_id, whatsapp_number, updated_at) VALUES (?, ?, datetime('now'))")
+                        .run(userId, cleanWhatsapp);
+                    if (!this.isSupabase) {
+                        this.sqliteDb
+                            .prepare("UPDATE profiles SET whatsapp_number = ?, updated_at = datetime('now') WHERE id = ?")
+                            .run(cleanWhatsapp, userId);
+                    }
+                } catch {}
+            }
+
+            if (this.isSupabase && this.supabase) {
+                const { error } = await this.supabase
+                    .from('profiles')
+                    .update({ whatsapp_number: cleanWhatsapp })
+                    .eq('id', userId);
+                if (error && !error.message.includes('whatsapp_number') && !error.message.includes('schema cache')) {
+                    logger.warn('updateUserProfile: Supabase whatsapp_number update warning', { error: error.message });
+                }
+            }
+        }
+
+        if (this.isSupabase && this.supabase && Object.keys(metaUpdates).length > 0) {
+            await this.supabase.auth.admin.updateUserById(userId, { user_metadata: metaUpdates }).catch(() => {});
+        }
+
         return await this.getProfile(userId);
     }
 
@@ -836,81 +924,207 @@ export class TenantStore {
         ai_provider: string;
         total_keywords: number;
         published_keywords: number;
+        planned_keywords: number;
+        failed_keywords: number;
+        projects_count: number;
+        connected_sites_count: number;
+        failed_runs_count: number;
+        latest_error: string | null;
+        latest_error_at: string | null;
+        sites: Array<{
+            id: string;
+            name: string;
+            wp_base_url: string;
+            wp_api_user: string;
+            is_wp_configured: boolean;
+            is_automation_enabled: boolean;
+            daily_quota: number;
+            is_default: boolean;
+        }>;
     }>> {
         const profiles = await this.getAllProfiles();
+        if (profiles.length === 0) return [];
+
+        const userIds = profiles.map((p) => p.id);
+
+        let settingsList: any[] = [];
+        let projectsList: any[] = [];
+        let keywordsList: any[] = [];
+        let recentRunsList: any[] = [];
 
         if (this.isSupabase && this.supabase) {
-            const userIds = profiles.map((p) => p.id);
-            if (userIds.length === 0) return [];
-
-            const [{ data: settingsList }, { data: keywordsList }] = await Promise.all([
-                this.supabase.from('user_settings').select('user_id, wp_base_url, is_automation_enabled, daily_quota, ai_provider').in('user_id', userIds),
-                this.supabase.from('keywords').select('user_id, status').in('user_id', userIds),
+            const [settingsRes, projectsRes, keywordsRes, runsRes] = await Promise.all([
+                this.supabase.from('user_settings').select('user_id, wp_base_url, wp_api_user, wp_app_password_encrypted, is_automation_enabled, daily_quota, ai_provider, updated_at').in('user_id', userIds),
+                this.supabase.from('projects').select('id, user_id, name, wp_base_url, wp_api_user, wp_app_password_encrypted, is_automation_enabled, daily_quota, ai_provider, is_default, updated_at').in('user_id', userIds),
+                this.supabase.from('keywords').select('user_id, status, last_error, updated_at').in('user_id', userIds),
+                this.supabase.from('pipeline_runs').select('user_id, status, fail_reasons, created_at').in('user_id', userIds).order('created_at', { ascending: false }).limit(1000),
             ]);
+            settingsList = settingsRes.data || [];
+            projectsList = projectsRes.data || [];
+            keywordsList = keywordsRes.data || [];
+            recentRunsList = runsRes.data || [];
+        } else if (this.sqliteDb) {
+            settingsList = this.sqliteDb
+                .prepare('SELECT user_id, wp_base_url, wp_api_user, wp_app_password_encrypted, is_automation_enabled, daily_quota, ai_provider, updated_at FROM user_settings')
+                .all() as any[];
+            projectsList = this.sqliteDb
+                .prepare('SELECT id, user_id, name, wp_base_url, wp_api_user, wp_app_password_encrypted, is_automation_enabled, daily_quota, ai_provider, is_default, updated_at FROM projects ORDER BY is_default DESC, created_at ASC')
+                .all() as any[];
+            keywordsList = this.sqliteDb
+                .prepare('SELECT user_id, status, last_error, updated_at FROM keywords')
+                .all() as any[];
+            recentRunsList = this.sqliteDb
+                .prepare('SELECT user_id, status, fail_reasons, created_at FROM pipeline_runs ORDER BY created_at DESC LIMIT 1000')
+                .all() as any[];
+        }
 
-            const settingsMap = new Map((settingsList || []).map((s: any) => [s.user_id, s]));
-            const keywordsMap = new Map<string, { total: number; published: number }>();
-            for (const k of (keywordsList || [])) {
-                const entry = keywordsMap.get(k.user_id) || { total: 0, published: 0 };
-                entry.total += 1;
+        const settingsMap = new Map(settingsList.map((s) => [s.user_id, s]));
+        const projectsByUser = new Map<string, any[]>();
+        for (const proj of projectsList) {
+            const arr = projectsByUser.get(proj.user_id) || [];
+            arr.push(proj);
+            projectsByUser.set(proj.user_id, arr);
+        }
+
+        const keywordsMap = new Map<string, { total: number; published: number; planned: number; failed: number; latestSuccessMs: number; latestErr: string | null; latestErrAt: string | null }>();
+        for (const k of keywordsList) {
+            const entry = keywordsMap.get(k.user_id) || { total: 0, published: 0, planned: 0, failed: 0, latestSuccessMs: 0, latestErr: null, latestErrAt: null };
+            entry.total += 1;
+            const kMs = k.updated_at ? new Date(k.updated_at).getTime() : 0;
+            if (k.status === 'published' || k.status === 'drafted' || k.status === 'draft') {
                 if (k.status === 'published') entry.published += 1;
-                keywordsMap.set(k.user_id, entry);
+                if (kMs > entry.latestSuccessMs) entry.latestSuccessMs = kMs;
+            } else if (k.status === 'planned') entry.planned += 1;
+            else if (k.status === 'failed') {
+                entry.failed += 1;
+                if (k.last_error) {
+                    const ts = k.updated_at || '';
+                    if (!entry.latestErrAt || ts > entry.latestErrAt) {
+                        entry.latestErr = k.last_error;
+                        entry.latestErrAt = ts;
+                    }
+                }
+            }
+            keywordsMap.set(k.user_id, entry);
+        }
+
+        const runsByUser = new Map<string, { latestStatus: string | null; latestSuccessMs: number; failedCount: number; latestFailedErr: string | null; latestFailedAt: string | null }>();
+        for (const r of recentRunsList) {
+            const entry = runsByUser.get(r.user_id) || { latestStatus: null, latestSuccessMs: 0, failedCount: 0, latestFailedErr: null, latestFailedAt: null };
+            if (!entry.latestStatus) {
+                entry.latestStatus = r.status;
+            }
+            const rMs = r.created_at ? new Date(r.created_at).getTime() : 0;
+            if (r.status === 'success' || r.status === 'published' || r.status === 'drafted') {
+                if (rMs > entry.latestSuccessMs) entry.latestSuccessMs = rMs;
+            } else if (r.status === 'failed' || r.status === 'cost_blocked') {
+                entry.failedCount += 1;
+                if (!entry.latestFailedErr && r.fail_reasons) {
+                    entry.latestFailedErr = r.fail_reasons;
+                    entry.latestFailedAt = r.created_at || null;
+                }
+            }
+            runsByUser.set(r.user_id, entry);
+        }
+
+        const isConnectionErrorMsg = (msg: string) => {
+            const l = msg.toLowerCase();
+            return (
+                l.includes('401') ||
+                l.includes('403') ||
+                l.includes('unauthorized') ||
+                l.includes('authentication') ||
+                l.includes('application password') ||
+                l.includes('revoked') ||
+                l.includes('pre-flight')
+            );
+        };
+
+        return profiles.map((p) => {
+            const s = settingsMap.get(p.id) || {};
+            const userProjects = projectsByUser.get(p.id) || [];
+            const kw = keywordsMap.get(p.id) || { total: 0, published: 0, planned: 0, failed: 0, latestSuccessMs: 0, latestErr: null, latestErrAt: null };
+            const ru = runsByUser.get(p.id) || { latestStatus: null, latestSuccessMs: 0, failedCount: 0, latestFailedErr: null, latestFailedAt: null };
+
+            // Only include sites that actually have a WordPress URL connected
+            const connectedProjects = userProjects.filter((proj) => Boolean(proj.wp_base_url && String(proj.wp_base_url).trim()));
+            const sites = connectedProjects.length > 0
+                ? connectedProjects.map((proj) => ({
+                    id: proj.id,
+                    name: proj.name || 'Primary Website',
+                    wp_base_url: proj.wp_base_url || '',
+                    wp_api_user: proj.wp_api_user || '',
+                    is_wp_configured: Boolean(proj.wp_base_url && proj.wp_api_user && proj.wp_app_password_encrypted),
+                    is_automation_enabled: Boolean(proj.is_automation_enabled),
+                    daily_quota: proj.daily_quota || 1,
+                    is_default: Boolean(proj.is_default),
+                }))
+                : s.wp_base_url && String(s.wp_base_url).trim()
+                ? [{
+                    id: `legacy-${p.id}`,
+                    name: 'Primary Website',
+                    wp_base_url: s.wp_base_url || '',
+                    wp_api_user: s.wp_api_user || '',
+                    is_wp_configured: Boolean(s.wp_base_url && s.wp_api_user && s.wp_app_password_encrypted),
+                    is_automation_enabled: Boolean(s.is_automation_enabled),
+                    daily_quota: s.daily_quota || 1,
+                    is_default: true,
+                }]
+                : [];
+
+            const primarySite = sites.find((st) => st.is_default) || sites[0];
+            const connectedSitesCount = sites.length;
+            const anyAutomated = sites.some((st) => st.is_automation_enabled) || Boolean(s.is_automation_enabled);
+
+            // Latest settings/credential update time across user's sites
+            let latestCredUpdateMs = s.updated_at ? new Date(s.updated_at).getTime() : 0;
+            for (const proj of connectedProjects) {
+                const pm = proj.updated_at ? new Date(proj.updated_at).getTime() : 0;
+                if (pm > latestCredUpdateMs) latestCredUpdateMs = pm;
             }
 
-            return profiles.map((p) => {
-                const s = settingsMap.get(p.id) || {};
-                const kw = keywordsMap.get(p.id) || { total: 0, published: 0 };
-                return {
-                    ...p,
-                    wp_base_url: s.wp_base_url || '',
-                    is_automation_enabled: Boolean(s.is_automation_enabled),
-                    daily_quota: s.daily_quota || 1,
-                    ai_provider: s.ai_provider || 'gemini',
-                    total_keywords: kw.total,
-                    published_keywords: kw.published,
-                };
-            });
-        }
+            // Combined latest successful post timestamp (from either pipeline_runs or published/drafted keywords)
+            const effectiveSuccessMs = Math.max(ru.latestSuccessMs, kw.latestSuccessMs);
 
-        if (this.sqliteDb) {
-            const settingsRows = this.sqliteDb
-                .prepare('SELECT user_id, wp_base_url, is_automation_enabled, daily_quota, ai_provider FROM user_settings')
-                .all() as any[];
-            const kwRows = this.sqliteDb
-                .prepare(`
-                    SELECT user_id, count(*) as total, 
-                    sum(case when status = 'published' then 1 else 0 end) as published 
-                    FROM keywords GROUP BY user_id
-                `)
-                .all() as any[];
+            const isErrorStillActive = (msg: string | null, at: string | null) => {
+                if (!msg) return false;
+                const errMs = at ? new Date(at).getTime() : 0;
+                const resolvedBySuccess = effectiveSuccessMs > 0 && errMs <= effectiveSuccessMs;
+                const resolvedByCredFix = isConnectionErrorMsg(msg) && latestCredUpdateMs > 0 && errMs < latestCredUpdateMs;
+                return !resolvedBySuccess && !resolvedByCredFix;
+            };
 
-            const settingsMap = new Map(settingsRows.map((s) => [s.user_id, s]));
-            const keywordsMap = new Map(kwRows.map((k) => [k.user_id, { total: Number(k.total || 0), published: Number(k.published || 0) }]));
+            let latestError: string | null = null;
+            let latestErrorAt: string | null = null;
+            if (isErrorStillActive(ru.latestFailedErr, ru.latestFailedAt)) {
+                latestError = ru.latestFailedErr;
+                latestErrorAt = ru.latestFailedAt;
+            }
+            if (isErrorStillActive(kw.latestErr, kw.latestErrAt)) {
+                if (!latestErrorAt || (kw.latestErrAt && kw.latestErrAt > latestErrorAt)) {
+                    latestError = kw.latestErr;
+                    latestErrorAt = kw.latestErrAt;
+                }
+            }
 
-            return profiles.map((p) => {
-                const s = settingsMap.get(p.id) || {};
-                const kw = keywordsMap.get(p.id) || { total: 0, published: 0 };
-                return {
-                    ...p,
-                    wp_base_url: s.wp_base_url || '',
-                    is_automation_enabled: Boolean(s.is_automation_enabled),
-                    daily_quota: s.daily_quota || 1,
-                    ai_provider: s.ai_provider || 'gemini',
-                    total_keywords: kw.total,
-                    published_keywords: kw.published,
-                };
-            });
-        }
-
-        return profiles.map((p) => ({
-            ...p,
-            wp_base_url: '',
-            is_automation_enabled: false,
-            daily_quota: 1,
-            ai_provider: 'gemini',
-            total_keywords: 0,
-            published_keywords: 0,
-        }));
+            return {
+                ...p,
+                wp_base_url: primarySite?.wp_base_url || s.wp_base_url || '',
+                is_automation_enabled: anyAutomated,
+                daily_quota: primarySite?.daily_quota || s.daily_quota || 1,
+                ai_provider: s.ai_provider || 'gemini',
+                total_keywords: kw.total,
+                published_keywords: kw.published,
+                planned_keywords: kw.planned,
+                failed_keywords: kw.failed,
+                projects_count: sites.length,
+                connected_sites_count: connectedSitesCount,
+                failed_runs_count: latestError ? ru.failedCount : 0,
+                latest_error: latestError,
+                latest_error_at: latestErrorAt,
+                sites,
+            };
+        });
     }
 
     // ── PROJECT / MULTI-SITE METHODS ───────────────────────────────
@@ -2669,6 +2883,955 @@ export class TenantStore {
             usdtRevenueUSD: usdtRevenue,
             pendingCryptoApprovals: pendingCrypto,
         };
+    }
+
+    // ── ADMIN PLATFORM-WIDE KEYWORDS & SCHEDULES ────────────────────
+
+    async getAllKeywordsAdmin(options: {
+        userId?: string;
+        projectId?: string;
+        status?: string;
+        cluster?: string;
+        search?: string;
+        limit?: number;
+        offset?: number;
+    } = {}): Promise<{
+        items: Array<KeywordRecord & {
+            user_email: string;
+            user_full_name: string;
+            user_tier: string;
+            user_suspended: boolean;
+            project_name: string;
+            wp_base_url: string;
+            is_automation_enabled: boolean;
+            daily_quota: number;
+            cron_schedule: string;
+            cron_timezone: string;
+            publish_posture: string;
+            executed_at: string | null;
+        }>;
+        total: number;
+        stats: {
+            total: number;
+            planned: number;
+            published: number;
+            drafted: number;
+            in_progress: number;
+            failed: number;
+            paused: number;
+        };
+        users: Array<{ id: string; email: string; full_name: string; subscription_tier: string }>;
+        projects: Array<{ id: string; user_id: string; name: string; wp_base_url: string; is_automation_enabled: boolean }>;
+    }> {
+        let profiles: any[] = [];
+        let projects: any[] = [];
+        let settingsList: any[] = [];
+        let keywords: any[] = [];
+        let runs: any[] = [];
+
+        if (this.isSupabase && this.supabase) {
+            const [profRes, projRes, settRes, kwRes, runRes] = await Promise.all([
+                this.supabase.from('profiles').select('id, email, full_name, subscription_tier, is_suspended').order('created_at', { ascending: false }),
+                this.supabase.from('projects').select('id, user_id, name, wp_base_url, is_automation_enabled, daily_quota, cron_schedule, cron_timezone, publish_posture, is_default'),
+                this.supabase.from('user_settings').select('user_id, wp_base_url, is_automation_enabled, daily_quota, cron_schedule, cron_timezone, publish_posture'),
+                this.supabase.from('keywords').select('*').order('created_at', { ascending: false }).limit(5000),
+                this.supabase.from('pipeline_runs').select('keyword_id, keyword_text, user_id, created_at').order('created_at', { ascending: false }).limit(2000),
+            ]);
+            profiles = profRes.data || [];
+            projects = projRes.data || [];
+            settingsList = settRes.data || [];
+            keywords = kwRes.data || [];
+            runs = runRes.data || [];
+        } else if (this.sqliteDb) {
+            profiles = this.sqliteDb.prepare('SELECT id, email, full_name, subscription_tier, is_suspended FROM profiles ORDER BY created_at DESC').all() as any[];
+            projects = this.sqliteDb.prepare('SELECT id, user_id, name, wp_base_url, is_automation_enabled, daily_quota, cron_schedule, cron_timezone, publish_posture, is_default FROM projects ORDER BY is_default DESC, created_at ASC').all() as any[];
+            settingsList = this.sqliteDb.prepare('SELECT user_id, wp_base_url, is_automation_enabled, daily_quota, cron_schedule, cron_timezone, publish_posture FROM user_settings').all() as any[];
+            keywords = this.sqliteDb.prepare('SELECT * FROM keywords ORDER BY created_at DESC LIMIT 5000').all() as any[];
+            runs = this.sqliteDb.prepare('SELECT keyword_id, keyword_text, user_id, created_at FROM pipeline_runs ORDER BY created_at DESC LIMIT 2000').all() as any[];
+        }
+
+        const profileMap = new Map(profiles.map((p) => [p.id, p]));
+        const projectMap = new Map(projects.map((p) => [p.id, p]));
+        const defaultProjectByUser = new Map<string, any>();
+        for (const p of projects) {
+            if (!defaultProjectByUser.has(p.user_id) || p.is_default) {
+                defaultProjectByUser.set(p.user_id, p);
+            }
+        }
+        const settingsMap = new Map(settingsList.map((s) => [s.user_id, s]));
+
+        // Map latest pipeline execution timestamps
+        const latestRunByKwId = new Map<string, string>();
+        const latestRunByUserText = new Map<string, string>();
+        for (const r of runs) {
+            if (r.keyword_id && !latestRunByKwId.has(r.keyword_id)) {
+                latestRunByKwId.set(r.keyword_id, r.created_at);
+            }
+            if (r.keyword_text && r.user_id) {
+                const key = `${r.user_id}::${String(r.keyword_text).trim().toLowerCase()}`;
+                if (!latestRunByUserText.has(key)) {
+                    latestRunByUserText.set(key, r.created_at);
+                }
+            }
+        }
+
+        const enriched = keywords.map((kw) => {
+            const prof = profileMap.get(kw.user_id) || {};
+            const proj = (kw.project_id && projectMap.get(kw.project_id)) || defaultProjectByUser.get(kw.user_id) || null;
+            const sett = settingsMap.get(kw.user_id) || {};
+            const isPlanned = (kw.status || 'planned') === 'planned';
+            const textKey = `${kw.user_id}::${String(kw.keyword || '').trim().toLowerCase()}`;
+            const executedAt = isPlanned
+                ? null
+                : latestRunByKwId.get(kw.id) || latestRunByUserText.get(textKey) || kw.updated_at || null;
+
+            return {
+                ...kw,
+                project_id: kw.project_id || proj?.id || null,
+                user_email: prof.email || 'unknown@user',
+                user_full_name: prof.full_name || 'Unknown User',
+                user_tier: prof.subscription_tier || 'free',
+                user_suspended: Boolean(prof.is_suspended),
+                project_name: proj?.name || (sett.wp_base_url ? 'Primary Website' : 'Unassigned Site'),
+                wp_base_url: proj?.wp_base_url || sett.wp_base_url || '',
+                is_automation_enabled: Boolean(proj ? proj.is_automation_enabled : sett.is_automation_enabled),
+                daily_quota: Number(proj?.daily_quota || sett.daily_quota || 1),
+                cron_schedule: proj?.cron_schedule || sett.cron_schedule || '0 6 * * *',
+                cron_timezone: proj?.cron_timezone || sett.cron_timezone || 'Asia/Kolkata',
+                publish_posture: proj?.publish_posture || sett.publish_posture || 'always_draft',
+                executed_at: executedAt,
+            };
+        });
+
+        // Compute stats scoped by userId/projectId (before status filter so KPI cards stay accurate)
+        const scopedForStats = enriched.filter((item) => {
+            if (options.userId && options.userId !== 'all' && item.user_id !== options.userId) return false;
+            if (options.projectId && options.projectId !== 'all' && item.project_id !== options.projectId) return false;
+            return true;
+        });
+
+        const stats = {
+            total: scopedForStats.length,
+            planned: 0,
+            published: 0,
+            drafted: 0,
+            in_progress: 0,
+            failed: 0,
+            paused: 0,
+        };
+        for (const item of scopedForStats) {
+            const st = (item.status || 'planned').toLowerCase();
+            if (st === 'planned') stats.planned++;
+            else if (st === 'published') stats.published++;
+            else if (st === 'drafted' || st === 'draft') stats.drafted++;
+            else if (st === 'in_progress') stats.in_progress++;
+            else if (st === 'failed') stats.failed++;
+            else if (st === 'paused') stats.paused++;
+        }
+
+        // Apply all filters
+        const filtered = scopedForStats.filter((item) => {
+            if (options.status && options.status !== 'all') {
+                if ((item.status || 'planned').toLowerCase() !== options.status.toLowerCase()) return false;
+            }
+            if (options.cluster && options.cluster !== 'all') {
+                if ((item.cluster || '').trim().toLowerCase() !== options.cluster.trim().toLowerCase()) return false;
+            }
+            if (options.search && options.search.trim()) {
+                const q = options.search.toLowerCase().trim();
+                const haystack = [
+                    item.keyword,
+                    item.user_email,
+                    item.user_full_name,
+                    item.project_name,
+                    item.wp_base_url,
+                    item.cluster,
+                    item.canonical_category,
+                    item.suggested_tags,
+                    item.notes,
+                    item.last_error,
+                ]
+                    .filter(Boolean)
+                    .join(' ')
+                    .toLowerCase();
+                if (!haystack.includes(q)) return false;
+            }
+            return true;
+        });
+
+        // Sort: planned on top (priority, row_order), then in_progress, then executed_at/updated_at desc
+        const sorted = [...filtered].sort((a, b) => {
+            const aStatus = a.status || 'planned';
+            const bStatus = b.status || 'planned';
+            const aIsPlanned = aStatus === 'planned';
+            const bIsPlanned = bStatus === 'planned';
+
+            if (!options.status || options.status === 'all') {
+                if (aIsPlanned && !bIsPlanned) return -1;
+                if (!aIsPlanned && bIsPlanned) return 1;
+            }
+
+            if (aIsPlanned && bIsPlanned) {
+                const pA = Number(a.priority) || 1;
+                const pB = Number(b.priority) || 1;
+                if (pA !== pB) return pA - pB;
+                const rA = Number(a.row_order) || 0;
+                const rB = Number(b.row_order) || 0;
+                if (rA !== rB) return rA - rB;
+                return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+            }
+
+            if (aStatus === 'in_progress' && bStatus !== 'in_progress') return -1;
+            if (aStatus !== 'in_progress' && bStatus === 'in_progress') return 1;
+
+            const tA = new Date(a.executed_at || a.updated_at || a.created_at || 0).getTime();
+            const tB = new Date(b.executed_at || b.updated_at || b.created_at || 0).getTime();
+            return tB - tA;
+        });
+
+        const total = sorted.length;
+        const offset = Math.max(0, options.offset || 0);
+        const limit = options.limit && options.limit > 0 ? options.limit : 1000;
+        const paged = sorted.slice(offset, offset + limit);
+
+        const projectIdsWithKeywords = new Set(enriched.map((k) => k.project_id).filter(Boolean));
+
+        return {
+            items: paged,
+            total,
+            stats,
+            users: profiles.map((p) => ({
+                id: p.id,
+                email: p.email,
+                full_name: p.full_name || '',
+                subscription_tier: p.subscription_tier || 'free',
+            })),
+            projects: projects
+                .filter((p) => Boolean(p.wp_base_url && String(p.wp_base_url).trim()) || projectIdsWithKeywords.has(p.id))
+                .map((p) => ({
+                    id: p.id,
+                    user_id: p.user_id,
+                    name: p.name || 'Primary Website',
+                    wp_base_url: p.wp_base_url || '',
+                    is_automation_enabled: Boolean(p.is_automation_enabled),
+                })),
+        };
+    }
+
+    async getKeywordByIdAdmin(keywordId: string): Promise<KeywordRecord | null> {
+        if (this.isSupabase && this.supabase) {
+            const { data } = await this.supabase.from('keywords').select('*').eq('id', keywordId).maybeSingle();
+            return (data as KeywordRecord) || null;
+        }
+        const row = this.sqliteDb!.prepare('SELECT * FROM keywords WHERE id = ?').get(keywordId) as any;
+        return (row as KeywordRecord) || null;
+    }
+
+    async updateKeywordAdmin(keywordId: string, fields: Partial<KeywordRecord>): Promise<void> {
+        const existing = await this.getKeywordByIdAdmin(keywordId);
+        if (!existing) throw new Error('Keyword not found');
+        await this.updateKeyword(keywordId, existing.user_id, fields);
+    }
+
+    async deleteKeywordAdmin(keywordId: string): Promise<void> {
+        if (this.isSupabase && this.supabase) {
+            const { error } = await this.supabase.from('keywords').delete().eq('id', keywordId);
+            if (error) throw new Error(error.message);
+            return;
+        }
+        this.sqliteDb!.prepare('DELETE FROM keywords WHERE id = ?').run(keywordId);
+    }
+
+    async bulkUpdateKeywordsAdmin(ids: string[], fields: Partial<KeywordRecord>): Promise<number> {
+        if (!ids || ids.length === 0) return 0;
+        const payload: Record<string, any> = {
+            ...fields,
+            updated_at: new Date().toISOString(),
+        };
+
+        if (this.isSupabase && this.supabase) {
+            const { data, error } = await this.supabase.from('keywords').update(payload).in('id', ids).select('id');
+            if (error) throw new Error(error.message);
+            return data?.length || 0;
+        }
+
+        const allowedColumns = [
+            'status', 'priority', 'notes', 'last_error', 'cluster', 'canonical_category', 'suggested_tags', 'updated_at',
+        ];
+        const sets: string[] = [];
+        const vals: any[] = [];
+        for (const [k, v] of Object.entries(payload)) {
+            if (allowedColumns.includes(k)) {
+                sets.push(`${k} = ?`);
+                vals.push(v);
+            }
+        }
+        if (sets.length === 0) return 0;
+        const placeholders = ids.map(() => '?').join(', ');
+        const res = this.sqliteDb!.prepare(`UPDATE keywords SET ${sets.join(', ')} WHERE id IN (${placeholders})`).run(...vals, ...ids);
+        return res.changes;
+    }
+
+    async bulkDeleteKeywordsAdmin(ids: string[]): Promise<number> {
+        if (!ids || ids.length === 0) return 0;
+        if (this.isSupabase && this.supabase) {
+            const { data, error } = await this.supabase.from('keywords').delete().in('id', ids).select('id');
+            if (error) throw new Error(error.message);
+            return data?.length || 0;
+        }
+        const placeholders = ids.map(() => '?').join(', ');
+        const res = this.sqliteDb!.prepare(`DELETE FROM keywords WHERE id IN (${placeholders})`).run(...ids);
+        return res.changes;
+    }
+
+    // ── ADMIN CONNECTED SITES & CONNECTION ERROR DIAGNOSTICS ────────
+
+    async getProjectByIdAdmin(projectId: string): Promise<ProjectRecord | null> {
+        if (!projectId) return null;
+
+        // Handle synthetic legacy-{userId} site IDs for users without a projects row
+        if (projectId.startsWith('legacy-')) {
+            const userId = projectId.replace(/^legacy-/, '');
+            const settings = await this.getUserSettings(userId);
+            return {
+                id: projectId,
+                user_id: userId,
+                name: 'Primary Website',
+                wp_base_url: settings.wp_base_url || '',
+                wp_api_user: settings.wp_api_user || '',
+                wp_app_password_encrypted: settings.wp_app_password_encrypted || '',
+                ai_provider: settings.ai_provider || 'gemini',
+                ai_api_key_encrypted: settings.ai_api_key_encrypted || '',
+                publish_posture: settings.publish_posture || 'always_draft',
+                daily_quota: settings.daily_quota || 1,
+                cron_schedule: settings.cron_schedule || '0 6 * * *',
+                cron_timezone: settings.cron_timezone || 'Asia/Kolkata',
+                is_automation_enabled: Boolean(settings.is_automation_enabled),
+                last_run_at: settings.last_run_at || null,
+                is_default: true,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+            };
+        }
+
+        if (this.isSupabase && this.supabase) {
+            const { data } = await this.supabase.from('projects').select('*').eq('id', projectId).maybeSingle();
+            if (data) return data as ProjectRecord;
+        }
+
+        const row = this.sqliteDb!.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as any;
+        if (!row) return null;
+        return {
+            ...row,
+            is_default: Boolean(row.is_default),
+            is_automation_enabled: Boolean(row.is_automation_enabled),
+        } as ProjectRecord;
+    }
+
+    async touchProjectVerifiedAt(projectId: string): Promise<void> {
+        const nowIso = new Date().toISOString();
+        if (projectId.startsWith('legacy-')) {
+            const userId = projectId.replace(/^legacy-/, '');
+            if (this.isSupabase && this.supabase) {
+                await this.supabase.from('user_settings').update({ updated_at: nowIso }).eq('user_id', userId);
+            }
+            if (this.sqliteDb) {
+                this.sqliteDb.prepare('UPDATE user_settings SET updated_at = ? WHERE user_id = ?').run(nowIso, userId);
+            }
+            return;
+        }
+
+        if (this.isSupabase && this.supabase) {
+            await this.supabase.from('projects').update({ updated_at: nowIso }).eq('id', projectId);
+        }
+        if (this.sqliteDb) {
+            this.sqliteDb.prepare('UPDATE projects SET updated_at = ? WHERE id = ?').run(nowIso, projectId);
+        }
+    }
+
+    async getAllSitesAdmin(): Promise<Array<{
+        id: string;
+        user_id: string;
+        user_email: string;
+        user_full_name: string;
+        user_tier: string;
+        user_status: string;
+        user_suspended: boolean;
+        name: string;
+        wp_base_url: string;
+        wp_api_user: string;
+        has_wp_url: boolean;
+        has_wp_user: boolean;
+        has_wp_password: boolean;
+        is_wp_configured: boolean;
+        ai_provider: string;
+        has_custom_ai_key: boolean;
+        publish_posture: string;
+        daily_quota: number;
+        cron_schedule: string;
+        cron_timezone: string;
+        is_automation_enabled: boolean;
+        is_default: boolean;
+        last_run_at: string | null;
+        created_at: string;
+        updated_at: string;
+        total_keywords: number;
+        planned_keywords: number;
+        published_keywords: number;
+        drafted_keywords: number;
+        failed_keywords: number;
+        in_progress_keywords: number;
+        failed_runs_count: number;
+        total_runs_count: number;
+        latest_run_status: string | null;
+        latest_run_at: string | null;
+        latest_success_at: string | null;
+        latest_error: string | null;
+        latest_error_at: string | null;
+        latest_error_keyword: string | null;
+        has_active_error: boolean;
+        recent_errors: Array<{
+            source: 'pipeline_run' | 'keyword';
+            keyword: string;
+            message: string;
+            timestamp: string;
+            keyword_id?: string | null;
+        }>;
+        resolved_errors: Array<{
+            source: 'pipeline_run' | 'keyword';
+            keyword: string;
+            message: string;
+            timestamp: string;
+            keyword_id?: string | null;
+        }>;
+    }>> {
+        const profiles = await this.getAllProfiles();
+        const profileMap = new Map(profiles.map((p) => [p.id, p]));
+
+        let projects: any[] = [];
+        let settingsList: any[] = [];
+        let keywords: any[] = [];
+        let runs: any[] = [];
+
+        if (this.isSupabase && this.supabase) {
+            const [projRes, settRes, kwRes, runRes] = await Promise.all([
+                this.supabase.from('projects').select('*').order('created_at', { ascending: false }),
+                this.supabase.from('user_settings').select('*'),
+                this.supabase.from('keywords').select('id, user_id, project_id, keyword, status, last_error, updated_at').limit(5000),
+                this.supabase.from('pipeline_runs').select('id, user_id, project_id, keyword_id, keyword_text, status, fail_reasons, created_at').order('created_at', { ascending: false }).limit(2000),
+            ]);
+            projects = projRes.data || [];
+            settingsList = settRes.data || [];
+            keywords = kwRes.data || [];
+            runs = runRes.data || [];
+        } else if (this.sqliteDb) {
+            projects = this.sqliteDb.prepare('SELECT * FROM projects ORDER BY created_at DESC').all() as any[];
+            settingsList = this.sqliteDb.prepare('SELECT * FROM user_settings').all() as any[];
+            keywords = this.sqliteDb.prepare('SELECT id, user_id, project_id, keyword, status, last_error, updated_at FROM keywords').all() as any[];
+            runs = this.sqliteDb.prepare('SELECT id, user_id, project_id, keyword_id, keyword_text, status, fail_reasons, created_at FROM pipeline_runs ORDER BY created_at DESC LIMIT 2000').all() as any[];
+        }
+
+        // Only keep real projects where the user has actually connected a WordPress site URL
+        const connectedProjectRows = projects.filter(
+            (p) => profileMap.has(p.user_id) && Boolean(p.wp_base_url && String(p.wp_base_url).trim())
+        );
+
+        // Synthesize legacy entries for users who only have a site URL in user_settings and no connected project rows
+        const usersWithConnectedProjects = new Set(connectedProjectRows.map((p) => p.user_id));
+        const allSiteRows: any[] = [...connectedProjectRows];
+        for (const s of settingsList) {
+            if (
+                profileMap.has(s.user_id) &&
+                !usersWithConnectedProjects.has(s.user_id) &&
+                Boolean(s.wp_base_url && String(s.wp_base_url).trim())
+            ) {
+                allSiteRows.push({
+                    id: `legacy-${s.user_id}`,
+                    user_id: s.user_id,
+                    name: 'Primary Website',
+                    wp_base_url: s.wp_base_url || '',
+                    wp_api_user: s.wp_api_user || '',
+                    wp_app_password_encrypted: s.wp_app_password_encrypted || '',
+                    ai_provider: s.ai_provider || 'gemini',
+                    ai_api_key_encrypted: s.ai_api_key_encrypted || '',
+                    publish_posture: s.publish_posture || 'always_draft',
+                    daily_quota: s.daily_quota || 1,
+                    cron_schedule: s.cron_schedule || '0 6 * * *',
+                    cron_timezone: s.cron_timezone || 'Asia/Kolkata',
+                    is_automation_enabled: Boolean(s.is_automation_enabled),
+                    is_default: true,
+                    last_run_at: s.last_run_at || null,
+                    created_at: s.updated_at || new Date().toISOString(),
+                    updated_at: s.updated_at || new Date().toISOString(),
+                });
+            }
+        }
+
+        // Map default project id per user for unassigned keywords/runs
+        const defaultSiteByUser = new Map<string, string>();
+        for (const st of allSiteRows) {
+            if (!defaultSiteByUser.has(st.user_id) || st.is_default) {
+                defaultSiteByUser.set(st.user_id, st.id);
+            }
+        }
+
+        // Aggregate keywords per site (tracking latest published/drafted timestamp too!)
+        const kwStatsBySite = new Map<string, {
+            total: number;
+            planned: number;
+            published: number;
+            drafted: number;
+            failed: number;
+            in_progress: number;
+            latestSuccessMs: number;
+            errors: Array<{ source: 'keyword'; keyword: string; message: string; timestamp: string; keyword_id: string }>;
+        }>();
+
+        for (const k of keywords) {
+            const siteId = k.project_id || defaultSiteByUser.get(k.user_id);
+            if (!siteId) continue;
+            const entry = kwStatsBySite.get(siteId) || { total: 0, planned: 0, published: 0, drafted: 0, failed: 0, in_progress: 0, latestSuccessMs: 0, errors: [] };
+            entry.total++;
+            const st = (k.status || 'planned').toLowerCase();
+            const kMs = k.updated_at ? new Date(k.updated_at).getTime() : 0;
+            if (st === 'planned') entry.planned++;
+            else if (st === 'published') {
+                entry.published++;
+                if (kMs > entry.latestSuccessMs) entry.latestSuccessMs = kMs;
+            } else if (st === 'drafted' || st === 'draft') {
+                entry.drafted++;
+                if (kMs > entry.latestSuccessMs) entry.latestSuccessMs = kMs;
+            } else if (st === 'in_progress') entry.in_progress++;
+            else if (st === 'failed') {
+                entry.failed++;
+                if (k.last_error) {
+                    entry.errors.push({
+                        source: 'keyword',
+                        keyword: k.keyword || '',
+                        message: k.last_error,
+                        timestamp: k.updated_at || '',
+                        keyword_id: k.id,
+                    });
+                }
+            }
+            kwStatsBySite.set(siteId, entry);
+        }
+
+        // Aggregate pipeline runs per site (tracking latest successful run timestamp too!)
+        const runStatsBySite = new Map<string, {
+            total: number;
+            failed: number;
+            latestStatus: string | null;
+            latestAt: string | null;
+            latestSuccessMs: number;
+            errors: Array<{ source: 'pipeline_run'; keyword: string; message: string; timestamp: string; keyword_id: string | null }>;
+        }>();
+
+        for (const r of runs) {
+            const siteId = r.project_id || defaultSiteByUser.get(r.user_id);
+            if (!siteId) continue;
+            const entry = runStatsBySite.get(siteId) || { total: 0, failed: 0, latestStatus: null, latestAt: null, latestSuccessMs: 0, errors: [] };
+            entry.total++;
+            if (!entry.latestAt) {
+                entry.latestStatus = r.status;
+                entry.latestAt = r.created_at;
+            }
+            const runMs = r.created_at ? new Date(r.created_at).getTime() : 0;
+            if (r.status === 'success' || r.status === 'published' || r.status === 'drafted') {
+                if (runMs > entry.latestSuccessMs) entry.latestSuccessMs = runMs;
+            } else if (r.status === 'failed' || r.status === 'cost_blocked') {
+                entry.failed++;
+                if (r.fail_reasons && entry.errors.length < 10) {
+                    entry.errors.push({
+                        source: 'pipeline_run',
+                        keyword: r.keyword_text || 'Scheduled Run',
+                        message: r.fail_reasons,
+                        timestamp: r.created_at || '',
+                        keyword_id: r.keyword_id || null,
+                    });
+                }
+            }
+            runStatsBySite.set(siteId, entry);
+        }
+
+        const isConnectionErrorMsg = (msg: string) => {
+            const l = msg.toLowerCase();
+            return (
+                l.includes('401') ||
+                l.includes('403') ||
+                l.includes('unauthorized') ||
+                l.includes('authentication') ||
+                l.includes('application password') ||
+                l.includes('revoked') ||
+                l.includes('pre-flight')
+            );
+        };
+
+        return allSiteRows.map((p) => {
+            const owner = profileMap.get(p.user_id);
+            const kw = kwStatsBySite.get(p.id) || { total: 0, planned: 0, published: 0, drafted: 0, failed: 0, in_progress: 0, latestSuccessMs: 0, errors: [] };
+            const rs = runStatsBySite.get(p.id) || { total: 0, failed: 0, latestStatus: null, latestAt: null, latestSuccessMs: 0, errors: [] };
+            const siteUpdatedMs = p.updated_at ? new Date(p.updated_at).getTime() : 0;
+            // Combined latest successful publish timestamp (covers both pipeline_runs and published/drafted keywords)
+            const effectiveSuccessMs = Math.max(rs.latestSuccessMs, kw.latestSuccessMs);
+
+            // Combine and deduplicate errors sorted newest first, separating active vs resolved
+            // Applies equally to BOTH pipeline_run errors AND old failed keyword errors!
+            const combinedErrors = [...rs.errors, ...kw.errors].sort(
+                (a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime()
+            );
+
+            const activeErrors: Array<{ source: 'pipeline_run' | 'keyword'; keyword: string; message: string; timestamp: string; keyword_id?: string | null }> = [];
+            const resolvedErrors: Array<{ source: 'pipeline_run' | 'keyword'; keyword: string; message: string; timestamp: string; keyword_id?: string | null }> = [];
+            const seenKeys = new Set<string>();
+
+            for (const err of combinedErrors) {
+                const key = `${err.keyword}::${err.message.slice(0, 80)}`;
+                if (seenKeys.has(key)) continue;
+                seenKeys.add(key);
+
+                const errMs = err.timestamp ? new Date(err.timestamp).getTime() : 0;
+                const resolvedBySuccess = effectiveSuccessMs > 0 && errMs <= effectiveSuccessMs;
+                const resolvedByCredUpdate = isConnectionErrorMsg(err.message) && siteUpdatedMs > 0 && errMs < siteUpdatedMs;
+
+                if (resolvedBySuccess || resolvedByCredUpdate) {
+                    if (resolvedErrors.length < 8) resolvedErrors.push(err);
+                } else {
+                    if (activeErrors.length < 6) activeErrors.push(err);
+                }
+            }
+
+            const latestActiveErr = activeErrors[0] || null;
+            const hasUrl = Boolean(p.wp_base_url && String(p.wp_base_url).trim());
+            const hasUser = Boolean(p.wp_api_user && String(p.wp_api_user).trim());
+            const hasPass = Boolean(p.wp_app_password_encrypted && String(p.wp_app_password_encrypted).trim());
+
+            return {
+                id: p.id,
+                user_id: p.user_id,
+                user_email: owner?.email || 'unknown@user',
+                user_full_name: owner?.full_name || 'Unknown User',
+                user_tier: owner?.subscription_tier || 'free',
+                user_status: owner?.subscription_status || 'active',
+                user_suspended: Boolean(owner?.is_suspended),
+                name: p.name || 'Primary Website',
+                wp_base_url: p.wp_base_url || '',
+                wp_api_user: p.wp_api_user || '',
+                has_wp_url: hasUrl,
+                has_wp_user: hasUser,
+                has_wp_password: hasPass,
+                is_wp_configured: hasUrl && hasUser && hasPass,
+                ai_provider: p.ai_provider || 'gemini',
+                has_custom_ai_key: Boolean(p.ai_api_key_encrypted && String(p.ai_api_key_encrypted).trim()),
+                publish_posture: p.publish_posture || 'always_draft',
+                daily_quota: Number(p.daily_quota || 1),
+                cron_schedule: p.cron_schedule || '0 6 * * *',
+                cron_timezone: p.cron_timezone || 'Asia/Kolkata',
+                is_automation_enabled: Boolean(p.is_automation_enabled),
+                is_default: Boolean(p.is_default),
+                last_run_at: p.last_run_at || null,
+                created_at: p.created_at || '',
+                updated_at: p.updated_at || '',
+                total_keywords: kw.total,
+                planned_keywords: kw.planned,
+                published_keywords: kw.published,
+                drafted_keywords: kw.drafted,
+                failed_keywords: kw.failed,
+                in_progress_keywords: kw.in_progress,
+                failed_runs_count: rs.failed,
+                total_runs_count: rs.total,
+                latest_run_status: rs.latestStatus,
+                latest_run_at: rs.latestAt,
+                latest_success_at: effectiveSuccessMs > 0 ? new Date(effectiveSuccessMs).toISOString() : null,
+                latest_error: latestActiveErr?.message || null,
+                latest_error_at: latestActiveErr?.timestamp || null,
+                latest_error_keyword: latestActiveErr?.keyword || null,
+                has_active_error: activeErrors.length > 0,
+                recent_errors: activeErrors,
+                resolved_errors: resolvedErrors,
+            };
+        });
+    }
+
+    async getAdminUserFullDetails(userId: string): Promise<{
+        profile: UserProfile;
+        sites: Awaited<ReturnType<TenantStore['getAllSitesAdmin']>>;
+        recentRuns: PipelineRunRecord[];
+        recentKeywords: KeywordRecord[];
+        payments: PaymentRecord[];
+    } | null> {
+        const profile = await this.getProfile(userId);
+        if (!profile) return null;
+
+        const [allSites, recentRuns, kwRes, payments] = await Promise.all([
+            this.getAllSitesAdmin(),
+            this.getUserPipelineRuns(userId, 40).catch(() => []),
+            this.getKeywords(userId, { limit: 100 }).catch(() => ({ items: [], total: 0 })),
+            this.getUserPayments(userId).catch(() => []),
+        ]);
+
+        const userSites = allSites.filter((s) => s.user_id === userId);
+        return {
+            profile,
+            sites: userSites,
+            recentRuns,
+            recentKeywords: kwRes.items,
+            payments,
+        };
+    }
+
+    // ── ADMIN SUBSCRIPTIONS & ALL TRANSACTIONS LEDGER ────────────────
+
+    async getAllPaymentsAdmin(options: {
+        status?: string;
+        gateway?: string;
+        search?: string;
+        limit?: number;
+    } = {}): Promise<{
+        payments: Array<PaymentRecord & {
+            user_email: string;
+            user_full_name: string;
+            user_current_tier: string;
+            user_subscription_status: string;
+        }>;
+        stats: {
+            totalTransactions: number;
+            pendingCount: number;
+            pendingCryptoCount: number;
+            completedCount: number;
+            rejectedOrFailedCount: number;
+            totalRevenueINR: number;
+            totalRevenueUSDT: number;
+            activeSubscribersCount: number;
+            expiredSubscribersCount: number;
+        };
+        subscribers: UserProfile[];
+        users: Array<{ id: string; email: string; full_name: string; subscription_tier: string; subscription_status: string }>;
+    }> {
+        const profiles = await this.getAllProfiles();
+        const profileMap = new Map(profiles.map((p) => [p.id, p]));
+
+        let rawPayments: PaymentRecord[] = [];
+        if (this.isSupabase && this.supabase) {
+            const { data, error } = await this.supabase
+                .from('payment_records')
+                .select('*')
+                .order('created_at', { ascending: false })
+                .limit(1000);
+            if (error) throw new Error(error.message);
+            rawPayments = (data || []) as PaymentRecord[];
+        } else if (this.sqliteDb) {
+            rawPayments = this.sqliteDb
+                .prepare('SELECT * FROM payment_records ORDER BY created_at DESC LIMIT 1000')
+                .all() as PaymentRecord[];
+        }
+
+        const enriched = rawPayments.map((p) => {
+            const prof = profileMap.get(p.user_id);
+            return {
+                ...p,
+                user_email: prof?.email || p.user_email || 'unknown@user',
+                user_full_name: prof?.full_name || 'Unknown User',
+                user_current_tier: prof?.subscription_tier || 'free',
+                user_subscription_status: prof?.subscription_status || 'active',
+            };
+        });
+
+        // Compute global billing stats before filters
+        let pendingCount = 0;
+        let pendingCryptoCount = 0;
+        let completedCount = 0;
+        let rejectedOrFailedCount = 0;
+        let totalRevenueINR = 0;
+        let totalRevenueUSDT = 0;
+
+        for (const p of enriched) {
+            if (p.status === 'pending') {
+                pendingCount++;
+                if (p.gateway === 'usdt_crypto') pendingCryptoCount++;
+            } else if (p.status === 'completed') {
+                completedCount++;
+                if (p.currency === 'INR') totalRevenueINR += Number(p.amount || 0);
+                else if (p.currency === 'USDT' || p.currency === 'USD') totalRevenueUSDT += Number(p.amount || 0);
+            } else if (p.status === 'rejected' || p.status === 'failed') {
+                rejectedOrFailedCount++;
+            }
+        }
+
+        const subscribers = profiles.filter(
+            (u) => (u.subscription_tier && u.subscription_tier !== 'free') || u.subscription_status === 'expired'
+        );
+        const activeSubscribersCount = subscribers.filter(
+            (u) => u.subscription_tier !== 'free' && u.subscription_status !== 'expired' && !u.is_suspended
+        ).length;
+        const expiredSubscribersCount = subscribers.filter((u) => u.subscription_status === 'expired').length;
+
+        // Apply filters
+        const filtered = enriched.filter((p) => {
+            if (options.status && options.status !== 'all') {
+                if (p.status !== options.status) return false;
+            }
+            if (options.gateway && options.gateway !== 'all') {
+                if (p.gateway !== options.gateway) return false;
+            }
+            if (options.search && options.search.trim()) {
+                const q = options.search.toLowerCase().trim();
+                const haystack = [
+                    p.user_email,
+                    p.user_full_name,
+                    p.tier_requested,
+                    p.gateway,
+                    p.currency,
+                    p.payu_txnid,
+                    p.payu_mihpayid,
+                    p.crypto_tx_hash,
+                    p.crypto_wallet_sent_from,
+                    p.crypto_network,
+                    p.admin_verification_notes,
+                    String(p.amount),
+                ]
+                    .filter(Boolean)
+                    .join(' ')
+                    .toLowerCase();
+                if (!haystack.includes(q)) return false;
+            }
+            return true;
+        });
+
+        const limit = options.limit && options.limit > 0 ? options.limit : 500;
+
+        return {
+            payments: filtered.slice(0, limit),
+            stats: {
+                totalTransactions: enriched.length,
+                pendingCount,
+                pendingCryptoCount,
+                completedCount,
+                rejectedOrFailedCount,
+                totalRevenueINR,
+                totalRevenueUSDT,
+                activeSubscribersCount,
+                expiredSubscribersCount,
+            },
+            subscribers,
+            users: profiles.map((p) => ({
+                id: p.id,
+                email: p.email,
+                full_name: p.full_name || '',
+                subscription_tier: p.subscription_tier || 'free',
+                subscription_status: p.subscription_status || 'active',
+            })),
+        };
+    }
+
+    async recordManualPaymentAdmin(data: {
+        userId: string;
+        tier: string;
+        amount: number;
+        currency: string;
+        gateway?: 'manual_admin' | 'usdt_crypto' | 'payu';
+        reference?: string;
+        cryptoNetwork?: string;
+        notes?: string;
+        adminUserId: string;
+        bonusQuota?: number;
+    }): Promise<PaymentRecord> {
+        const gateway = data.gateway || 'manual_admin';
+        const plan = PLANS.find((p) => p.id === data.tier);
+        const baseQuota = plan
+            ? plan.monthlyQuota
+            : data.tier === 'agency'
+            ? 300
+            : data.tier === 'pro'
+            ? 100
+            : data.tier === 'starter'
+            ? 30
+            : 3;
+        const effectiveQuota = baseQuota + Math.max(0, Number(data.bonusQuota) || 0);
+        const resetDate = addOneMonth().toISOString();
+        const nowIso = new Date().toISOString();
+        const ref = data.reference?.trim() || null;
+
+        let created: PaymentRecord;
+        if (this.isSupabase && this.supabase) {
+            const { data: rec, error } = await this.supabase
+                .from('payment_records')
+                .insert({
+                    user_id: data.userId,
+                    gateway,
+                    tier_requested: data.tier,
+                    amount: Number(data.amount) || 0,
+                    currency: data.currency || 'INR',
+                    status: 'completed',
+                    payu_txnid: gateway === 'payu' || gateway === 'manual_admin' ? ref : null,
+                    crypto_network: gateway === 'usdt_crypto' ? data.cryptoNetwork || 'TRC20' : null,
+                    crypto_tx_hash: gateway === 'usdt_crypto' ? ref : null,
+                    admin_verification_notes: data.notes?.trim() || 'Recorded & activated by admin',
+                    verified_by_admin: data.adminUserId,
+                    verified_at: nowIso,
+                })
+                .select()
+                .single();
+
+            if (error) throw new Error(error.message);
+            created = rec as PaymentRecord;
+
+            await this.supabase
+                .from('profiles')
+                .update({
+                    subscription_tier: data.tier,
+                    subscription_status: 'active',
+                    monthly_quota: effectiveQuota,
+                    used_this_month: 0,
+                    quota_resets_at: resetDate,
+                })
+                .eq('id', data.userId);
+            return created;
+        }
+
+        const id = uuid();
+        this.sqliteDb!.transaction(() => {
+            this.sqliteDb!
+                .prepare(`
+                    INSERT INTO payment_records (
+                        id, user_id, gateway, tier_requested, amount, currency, status,
+                        payu_txnid, crypto_network, crypto_tx_hash, admin_verification_notes,
+                        verified_by_admin, verified_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'completed', ?, ?, ?, ?, ?, datetime('now'))
+                `)
+                .run(
+                    id,
+                    data.userId,
+                    gateway,
+                    data.tier,
+                    Number(data.amount) || 0,
+                    data.currency || 'INR',
+                    gateway === 'payu' || gateway === 'manual_admin' ? ref : null,
+                    gateway === 'usdt_crypto' ? data.cryptoNetwork || 'TRC20' : null,
+                    gateway === 'usdt_crypto' ? ref : null,
+                    data.notes?.trim() || 'Recorded & activated by admin',
+                    data.adminUserId
+                );
+
+            this.sqliteDb!
+                .prepare(`
+                    UPDATE profiles
+                    SET subscription_tier = ?, subscription_status = 'active', monthly_quota = ?, used_this_month = 0, quota_resets_at = ?, updated_at = datetime('now')
+                    WHERE id = ?
+                `)
+                .run(data.tier, effectiveQuota, resetDate, data.userId);
+        })();
+
+        return this.sqliteDb!.prepare('SELECT * FROM payment_records WHERE id = ?').get(id) as PaymentRecord;
+    }
+
+    async deletePaymentAdmin(paymentId: string): Promise<void> {
+        if (this.isSupabase && this.supabase) {
+            const { error } = await this.supabase.from('payment_records').delete().eq('id', paymentId);
+            if (error) throw new Error(error.message);
+            return;
+        }
+        this.sqliteDb!.prepare('DELETE FROM payment_records WHERE id = ?').run(paymentId);
     }
 }
 

@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   BadgeCheck,
   Users,
-  BarChart3,
+  CalendarClock,
   LogOut,
   X,
   User,
@@ -171,7 +171,7 @@ export function Sidebar({ isOpen = false, onClose, className = "" }: SidebarProp
                 onClick={onClose}
                 className={`w-full flex items-center space-x-3 px-3.5 py-2 rounded-lg text-sm font-medium transition ${
                   isActive("/admin")
-                    ? "bg-indigo-600 text-white shadow"
+                    ? "bg-emerald-600 text-white shadow"
                     : "text-amber-200 hover:bg-slate-800"
                 }`}
               >
@@ -180,23 +180,16 @@ export function Sidebar({ isOpen = false, onClose, className = "" }: SidebarProp
               </Link>
 
               <Link
-                href="/admin/crypto"
+                href="/admin/keywords"
                 onClick={onClose}
-                className={`w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-sm font-medium transition ${
-                  isActive("/admin/crypto")
-                    ? "bg-indigo-600 text-white shadow"
+                className={`w-full flex items-center space-x-3 px-3.5 py-2 rounded-lg text-sm font-medium transition ${
+                  isActive("/admin/keywords")
+                    ? "bg-emerald-600 text-white shadow"
                     : "text-amber-200 hover:bg-slate-800"
                 }`}
               >
-                <div className="flex items-center space-x-3">
-                  <BadgeCheck className="w-4 h-4" />
-                  <span>Crypto Approvals</span>
-                </div>
-                {pendingCryptoCount > 0 && (
-                  <span className="px-2 py-0.5 text-[11px] bg-amber-500 text-slate-900 font-bold rounded-full">
-                    {pendingCryptoCount}
-                  </span>
-                )}
+                <CalendarClock className="w-4 h-4" />
+                <span>Keywords &amp; Schedules</span>
               </Link>
 
               <Link
@@ -204,25 +197,32 @@ export function Sidebar({ isOpen = false, onClose, className = "" }: SidebarProp
                 onClick={onClose}
                 className={`w-full flex items-center space-x-3 px-3.5 py-2 rounded-lg text-sm font-medium transition ${
                   isActive("/admin/users")
-                    ? "bg-indigo-600 text-white shadow"
+                    ? "bg-emerald-600 text-white shadow"
                     : "text-amber-200 hover:bg-slate-800"
                 }`}
               >
                 <Users className="w-4 h-4" />
-                <span>User Management</span>
+                <span>Users &amp; Sites</span>
               </Link>
 
               <Link
-                href="/admin/metrics"
+                href="/admin/subscriptions"
                 onClick={onClose}
-                className={`w-full flex items-center space-x-3 px-3.5 py-2 rounded-lg text-sm font-medium transition ${
-                  isActive("/admin/metrics")
-                    ? "bg-indigo-600 text-white shadow"
+                className={`w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-sm font-medium transition ${
+                  isActive("/admin/subscriptions") || isActive("/admin/crypto")
+                    ? "bg-emerald-600 text-white shadow"
                     : "text-amber-200 hover:bg-slate-800"
                 }`}
               >
-                <BarChart3 className="w-4 h-4" />
-                <span>SaaS KPI Analytics</span>
+                <div className="flex items-center space-x-3">
+                  <CreditCard className="w-4 h-4" />
+                  <span>Subscriptions</span>
+                </div>
+                {pendingCryptoCount > 0 && (
+                  <span className="px-2 py-0.5 text-[11px] bg-amber-500 text-slate-900 font-bold rounded-full">
+                    {pendingCryptoCount}
+                  </span>
+                )}
               </Link>
             </div>
           )}

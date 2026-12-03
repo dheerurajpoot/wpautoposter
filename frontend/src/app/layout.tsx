@@ -4,6 +4,7 @@ import { AuthProvider } from "@/context/auth-context";
 import { ProjectProvider } from "@/context/project-context";
 import { ToastProvider } from "@/components/ui/toast";
 import { DashboardShell } from "@/components/layout/DashboardShell";
+import { WhatsAppSupportButton } from "@/components/public/WhatsAppSupportButton";
 
 export const metadata: Metadata = {
   title: "WPAutoPoster — Autonomous AI WordPress Publishing Platform",
@@ -22,6 +23,7 @@ export default function RootLayout({
           <AuthProvider>
             <ProjectProvider>
               <DashboardShell>{children}</DashboardShell>
+              <WhatsAppSupportButton />
             </ProjectProvider>
           </AuthProvider>
         </ToastProvider>

@@ -299,6 +299,56 @@ export function setActiveProjectId(projectId: string) {
   localStorage.setItem('wcap_active_project_id', projectId);
 }
 
+export type SupportTicketCategory = 'wordpress' | 'publishing' | 'billing' | 'account' | 'feature' | 'general';
+export type SupportTicketPriority = 'low' | 'normal' | 'high' | 'urgent';
+export type SupportTicketStatus = 'open' | 'in_progress' | 'answered' | 'resolved' | 'closed';
+
+export interface SupportTicketRecord {
+  id: string;
+  user_id: string;
+  project_id?: string | null;
+  project_name?: string | null;
+  wp_base_url?: string | null;
+  subject: string;
+  category: SupportTicketCategory | string;
+  priority: SupportTicketPriority | string;
+  status: SupportTicketStatus | string;
+  unread_by_admin: boolean;
+  unread_by_user: boolean;
+  messages_count?: number;
+  last_message_preview?: string;
+  last_sender_role?: 'user' | 'admin' | null;
+  last_message_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminSupportTicketRecord extends SupportTicketRecord {
+  user_email: string;
+  user_full_name: string;
+  user_tier: string;
+  user_whatsapp?: string;
+}
+
+export interface SupportMessageRecord {
+  id: string;
+  ticket_id: string;
+  sender_id: string;
+  sender_role: 'user' | 'admin';
+  sender_name: string;
+  body: string;
+  created_at: string;
+}
+
+export interface AdminSupportStats {
+  total: number;
+  open: number;
+  inProgress: number;
+  answered: number;
+  resolved: number;
+  unreadByAdmin: number;
+}
+
 // ── API CLIENT WRAPPER ──────────────────────────────────────────────
 
 export function getAuthToken(): string | null {

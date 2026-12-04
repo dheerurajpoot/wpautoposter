@@ -1014,3 +1014,87 @@ adminRouter.delete('/payments/:paymentId', async (req: Request, res: Response) =
         res.status(500).json({ error: err.message });
     }
 });
+
+// ── ADMIN SUPPORT DESK (TICKETS & SOLUTIONS) ─────────────────────────
+
+adminRouter.get('/support/tickets', async (req: Request, res: Response) => {
+    try {
+        const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+        const category = typeof req.query.category === 'string' ? req.query.category : undefined;
+        const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+        const result = await tenantStore.getAllSupportTicketsAdmin({ status, category, search });
+        res.json(result);
+    } catch (err: any) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+adminRouter.get('/support/tickets/:ticketId', async (req: Request, res: Response) => {
+    try {
+        const ticketId = req.params.ticketId as string;
+        const detail = await tenantStore.getSupportTicketDetail(ticketId, { markReadFor: 'admin' });
+        if (!detail) {
+            res.status(404).json({ error: 'Support ticket not found' });
+            return;
+        }
+        res.json(detail);
+    } catch (err: any) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+adminRouter.post('/support/tickets/:ticketId/reply', async (req: Request, res: Response) => {
+    try {
+        const admin = (req as any).user;
+        const ticketId = req.params.ticketId as string;
+        const body = req.body?.body ?? req.body?.message;
+        const status = typeof req.body?.status === 'string' ? req.body.status : 'answered';
+
+        if (!body || !String(body).trim()) {
+            res.status(400).json({ error: 'Reply message cannot be empty' });
+            return;
+        }
+
+        const profile = await tenantStore.getProfile(admin.id).catch(() => null);
+        const result = await tenantStore.addSupportMessage({
+            ticketId,
+            senderId: admin.id,
+            senderRole: 'admin',
+            senderName: profile?.full_name ? `${profile.full_name} (Support)` : 'WPAutoPoster Support',
+            body: String(body),
+            nextStatus: status,
+        });
+
+        logger.info('Admin replied to support ticket', {
+            adminId: admin.id,
+            ticketId,
+            nextStatus: result.ticket.status,
+        });
+
+        res.json({ ok: true, ...result });
+    } catch (err: any) {
+        res.status(400).json({ error: err.message });
+    }
+});
+
+adminRouter.patch('/support/tickets/:ticketId', async (req: Request, res: Response) => {
+    try {
+        const ticketId = req.params.ticketId as string;
+        const { status, priority } = req.body || {};
+        const ticket = await tenantStore.updateSupportTicket(ticketId, { status, priority });
+        res.json({ ok: true, ticket });
+    } catch (err: any) {
+        res.status(400).json({ error: err.message });
+    }
+});
+
+adminRouter.delete('/support/tickets/:ticketId', async (req: Request, res: Response) => {
+    try {
+        const ticketId = req.params.ticketId as string;
+        await tenantStore.deleteSupportTicketAdmin(ticketId);
+        logger.info('Admin deleted support ticket', { adminId: (req as any).user?.id, ticketId });
+        res.json({ ok: true });
+    } catch (err: any) {
+        res.status(500).json({ error: err.message });
+    }
+});

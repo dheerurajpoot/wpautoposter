@@ -1,134 +1,203 @@
-import React from "react";
-import Link from "next/link";
-import { Sparkles, Shield, CheckCircle2, Heart } from "lucide-react";
+"use client";
 
-export function PublicFooter() {
+import React, { useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { RedesignIcon } from "./RedesignIcons";
+import "@/styles/public-redesign.css";
+
+interface PublicFooterProps {
+  onJumpStage?: (stageIdx: number) => void;
+}
+
+const AGENT_STATUS = [
+  { name: "01 · Orion (Keyword Intel)", time: "2.4s · OK" },
+  { name: "02 · Veritas (Fact Grounding)", time: "6.8s · OK" },
+  { name: "03 · Minerva (Content Engine)", time: "18.2s · OK" },
+  { name: "04 · DaVinci (AI Art Studio)", time: "9.6s · OK" },
+  { name: "05 · Aegis (8 QA Gates)", time: "3.9s · OK" },
+  { name: "06 · Hermes (WP REST)", time: "3.1s · OK" },
+];
+
+const STAGE_LINKS = [
+  { num: "01", label: "Keyword Intel" },
+  { num: "02", label: "Fact Research" },
+  { num: "03", label: "Content Engine" },
+  { num: "04", label: "AI Art Studio" },
+  { num: "05", label: "8 QA Gates" },
+  { num: "06", label: "WP Publishing" },
+];
+
+export function PublicFooter({ onJumpStage }: PublicFooterProps) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const isHome = pathname === "/" || pathname === "";
+
+  const [agentsOpen, setAgentsOpen] = useState(false);
+  const [newsEmail, setNewsEmail] = useState("");
+  const [newsSuccess, setNewsSuccess] = useState("");
+
+  const anchorHref = (hash: string) => (isHome ? hash : `/${hash}`);
+
+
+  const handleStageClick = (idx: number) => {
+    if (onJumpStage) {
+      onJumpStage(idx);
+      const el = document.getElementById("engine");
+      if (el) {
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+      }
+    } else {
+      router.push("/#engine");
+    }
+  };
+
+  const handleNewsSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const em = newsEmail.trim();
+    if (!em) return;
+    setNewsSuccess(`Subscribed ${em}! Your weekly RankMath & prompt pack is on the way.`);
+    setNewsEmail("");
+  };
+
+  const handleBackToTop = () => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+  };
+
   return (
-    <footer className="bg-slate-950 text-slate-400 border-t border-slate-900 pt-16 pb-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-slate-800/80">
-          {/* Brand Info */}
-          <div className="lg:col-span-2 space-y-4">
-            <Link href="/" className="flex items-center space-x-2.5">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/20">
-                <Sparkles className="w-4 h-4" />
-              </div>
-              <span className="font-extrabold text-lg text-white tracking-tight">
-                WPAutoPoster
-              </span>
+    <footer className="site-footer">
+      <div className="wrap">
+        <div className="ft-top">
+          <div>
+            <Link className="ft-brand-logo" href={isHome ? "#top" : "/"} aria-label="WPAutoPoster Home">
+              <img src="/mainlogo.png" alt="WPAutoPoster" />
             </Link>
-            <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
-              The autonomous, multi-tenant content operations pipeline for WordPress creators, SEO agencies, and digital publishers.
-              From targeted keywords to RankMath 85+ published articles with AI featured images. Powered by <strong className="text-slate-300">wpautoposter.com</strong>.
+            <p className="ft-desc">
+              Autonomous WordPress SEO publishing engine with RankMath 85+ scoring, live fact grounding, and WebP visual automation.
             </p>
-            <div className="flex items-center space-x-2 text-xs text-emerald-400 pt-1 font-medium">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>All Systems Operational (100% Uptime)</span>
+            <button
+              className="ft-status-btn"
+              type="button"
+              aria-expanded={agentsOpen}
+              onClick={() => setAgentsOpen((prev) => !prev)}
+            >
+              <span className="dot" />
+              <span>All 6 AI Agents Operational</span>
+              <span className="ft-chev">
+                <RedesignIcon name="chevR" />
+              </span>
+            </button>
+            <div className={`ft-agents-pop ${agentsOpen ? "open" : ""}`} role="region" aria-label="Agent pipeline health">
+              {AGENT_STATUS.map((agent) => (
+                <div className="ft-ag-row" key={agent.name}>
+                  <strong>{agent.name}</strong>
+                  <span>{agent.time}</span>
+                </div>
+              ))}
+            </div>
+            <div className="ft-actions">
+              
+              <Link className="ft-pill-btn" href="/login?mode=signup">
+                <RedesignIcon name="spark" />
+                <span>3 Free Articles</span>
+              </Link>
             </div>
           </div>
 
-          {/* Column 1: Product */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">Product</h4>
-            <ul className="space-y-2 text-xs">
+          <div className="ft-col">
+            <h4>Platform</h4>
+            <ul className="ft-list">
               <li>
-                <Link href="/#features" className="hover:text-white transition">
-                  Features Overview
-                </Link>
+                <Link href={anchorHref("#engine")}>6-Stage Engine</Link>
               </li>
               <li>
-                <Link href="/#workflow" className="hover:text-white transition">
-                  Content Ops Pipeline
-                </Link>
+                <Link href={anchorHref("#how")}>ROI Calculator</Link>
               </li>
               <li>
-                <Link href="/#pricing" className="hover:text-white transition">
-                  Subscription Plans
-                </Link>
+                <Link href={anchorHref("#features")}>Enterprise Features</Link>
               </li>
               <li>
-                <Link href="/prompts" className="hover:text-white transition">
-                  Prompt Studio
-                </Link>
+                <Link href={anchorHref("#compare")}>Compare Alternatives</Link>
               </li>
               <li>
-                <Link href="/faq" className="hover:text-white transition">
-                  Product FAQ
-                </Link>
+                <Link href={anchorHref("#pricing")}>Pricing Plans</Link>
+              </li>
+              <li>
+                <Link href="/about">About Us</Link>
+              </li>
+              <li>
+                <Link href="/contact">Contact &amp; Support</Link>
               </li>
             </ul>
           </div>
 
-          {/* Column 2: Company */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">Company</h4>
-            <ul className="space-y-2 text-xs">
-              <li>
-                <Link href="/about" className="hover:text-white transition">
-                  About Us
-                </Link>
-              </li>
-              <li>
-                <Link href="/contact" className="hover:text-white transition">
-                  Contact Support &amp; Sales
-                </Link>
-              </li>
-              <li>
-                <Link href="/faq" className="hover:text-white transition">
-                  Help Center &amp; Guides
-                </Link>
-              </li>
-              <li>
-                <span className="text-slate-600 cursor-not-allowed">Partner Program (Soon)</span>
-              </li>
+          <div className="ft-col">
+            <h4>Jump to Stage</h4>
+            <ul className="ft-list">
+              {STAGE_LINKS.map((st, idx) => (
+                <li key={st.num}>
+                  <button type="button" onClick={() => handleStageClick(idx)}>
+                    <span className="st-num">{st.num}</span>
+                    {st.label}
+                  </button>
+                </li>
+              ))}
             </ul>
           </div>
 
-          {/* Column 3: Legal & Trust */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">Legal &amp; Trust</h4>
-            <ul className="space-y-2 text-xs">
-              <li>
-                <Link href="/terms" className="hover:text-white transition">
-                  Terms of Service
-                </Link>
-              </li>
-              <li>
-                <Link href="/privacy" className="hover:text-white transition">
-                  Privacy Policy
-                </Link>
-              </li>
-              <li>
-                <Link href="/privacy#gdpr" className="hover:text-white transition">
-                  GDPR / CCPA Compliance
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms#refund" className="hover:text-white transition">
-                  Refund &amp; Cancellation
-                </Link>
-              </li>
-            </ul>
+          <div className="ft-sub-card">
+            <span className="ft-sub-ey">
+              <RedesignIcon name="spark" />
+              <span>WEEKLY SEO DISPATCH</span>
+            </span>
+            <h3>Get Autonomous SEO Playbooks</h3>
+            <p>Weekly RankMath 85+ checklists, prompt studio templates, and WordPress REST automation tips.</p>
+            <form className="ft-input-row" onSubmit={handleNewsSubmit}>
+              <input
+                type="email"
+                required
+                value={newsEmail}
+                onChange={(e) => setNewsEmail(e.target.value)}
+                placeholder="you@yourdomain.com"
+                aria-label="Email address for SEO updates"
+              />
+              <button className="btn p sm" type="submit">
+                Subscribe
+              </button>
+            </form>
+            <div className="ft-sub-perks">
+              <span>
+                <RedesignIcon name="check" />1 email/week
+              </span>
+              <span>
+                <RedesignIcon name="check" />Prompt packs
+              </span>
+              <span>
+                <RedesignIcon name="check" />No spam
+              </span>
+            </div>
+            {newsSuccess && <div className="ft-news-ok">{newsSuccess}</div>}
           </div>
         </div>
 
-        {/* Bottom Credits & Copyright */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <p>© {new Date().getFullYear()} WPAutoPoster (wpautoposter.com). All rights reserved.</p>
-          <div className="flex items-center space-x-6">
-            <Link href="/privacy" className="hover:text-slate-400 transition">
-              Privacy
-            </Link>
-            <Link href="/terms" className="hover:text-slate-400 transition">
-              Terms
-            </Link>
-            <Link href="/contact" className="hover:text-slate-400 transition">
-              Contact
-            </Link>
+        <div className="ft-bottom">
+          <span>© {new Date().getFullYear()} WPAutoPoster · wpautoposter.com · Built for WordPress REST API</span>
+          <div className="ft-bottom-links">
+            <Link href="/about">About</Link>
+            <Link href="/contact">Contact</Link>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/login?mode=signin">Dashboard Sign In</Link>
+            <Link href="/login?mode=signup">Free Trial</Link>
+            <button className="ft-top-btn" type="button" onClick={handleBackToTop}>
+              <span>Back to top</span>
+              <RedesignIcon name="arrow" />
+            </button>
           </div>
         </div>
       </div>
     </footer>
   );
 }
-

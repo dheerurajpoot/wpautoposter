@@ -17,6 +17,7 @@ import {
   BadgeCheck,
   Users,
   CalendarClock,
+  LifeBuoy,
   LogOut,
   X,
   User,
@@ -32,12 +33,30 @@ export function Sidebar({ isOpen = false, onClose, className = "" }: SidebarProp
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const [pendingCryptoCount, setPendingCryptoCount] = useState<number>(0);
+  const [userUnreadSupport, setUserUnreadSupport] = useState<number>(0);
+  const [adminUnreadSupport, setAdminUnreadSupport] = useState<number>(0);
 
   useEffect(() => {
-    if (user?.role === "admin") {
-      apiFetch<any>("/api/admin/crypto/pending")
-        .then((data) => setPendingCryptoCount(data?.payments?.length || data?.pending?.length || 0))
+    const refreshBadges = () => {
+      if (!user) return;
+      apiFetch<{ unreadCount?: number }>("/api/dashboard/support/tickets")
+        .then((data) => setUserUnreadSupport(data?.unreadCount || 0))
         .catch(() => {});
+
+      if (user.role === "admin") {
+        apiFetch<any>("/api/admin/crypto/pending")
+          .then((data) => setPendingCryptoCount(data?.payments?.length || data?.pending?.length || 0))
+          .catch(() => {});
+        apiFetch<{ stats?: { unreadByAdmin?: number } }>("/api/admin/support/tickets")
+          .then((data) => setAdminUnreadSupport(data?.stats?.unreadByAdmin || 0))
+          .catch(() => {});
+      }
+    };
+
+    refreshBadges();
+    if (typeof window !== "undefined") {
+      window.addEventListener("support-updated", refreshBadges);
+      return () => window.removeEventListener("support-updated", refreshBadges);
     }
   }, [user]);
 
@@ -67,12 +86,10 @@ export function Sidebar({ isOpen = false, onClose, className = "" }: SidebarProp
             onClick={onClose}
             className="flex items-center space-x-3 hover:opacity-90 transition"
           >
-            <div className="p-2 bg-indigo-600 text-white rounded-lg shadow-sm">
-              <Zap className="w-5 h-5" />
-            </div>
+            <img src="/favicon.png" alt="WPAutoPoster" className="w-8 h-8 rounded-lg shadow-sm bg-[#fdf8f0] p-1" />
             <div>
-              <div className="font-bold text-white text-base leading-tight">WP Autopilot</div>
-              <div className="text-[11px] text-slate-400">SaaS Automation Engine</div>
+              <div className="font-bold text-white text-base leading-tight">WPAutoPoster</div>
+              <div className="text-[11px] text-slate-400">Autonomous SEO Engine</div>
             </div>
           </Link>
           {onClose && (
@@ -150,12 +167,32 @@ export function Sidebar({ isOpen = false, onClose, className = "" }: SidebarProp
             onClick={onClose}
             className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition ${
               isActive("/billing")
-                ? "bg-indigo-600 text-white shadow"
+                ? "bg-[#2563eb] text-white shadow"
                 : "text-slate-300 hover:bg-slate-800 hover:text-white"
             }`}
           >
             <CreditCard className="w-4 h-4" />
             <span>Subscription & Billing</span>
+          </Link>
+
+          <Link
+            href="/support"
+            onClick={onClose}
+            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition ${
+              isActive("/support")
+                ? "bg-[#2563eb] text-white shadow"
+                : "text-slate-300 hover:bg-slate-800 hover:text-white"
+            }`}
+          >
+            <div className="flex items-center space-x-3">
+              <LifeBuoy className="w-4 h-4" />
+              <span>Support</span>
+            </div>
+            {userUnreadSupport > 0 && (
+              <span className="px-2 py-0.5 text-[11px] bg-[#16a34a] text-white font-bold rounded-full">
+                {userUnreadSupport}
+              </span>
+            )}
           </Link>
 
           {/* ADMIN SECTION */}
@@ -221,6 +258,26 @@ export function Sidebar({ isOpen = false, onClose, className = "" }: SidebarProp
                 {pendingCryptoCount > 0 && (
                   <span className="px-2 py-0.5 text-[11px] bg-amber-500 text-slate-900 font-bold rounded-full">
                     {pendingCryptoCount}
+                  </span>
+                )}
+              </Link>
+
+              <Link
+                href="/admin/support"
+                onClick={onClose}
+                className={`w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-sm font-medium transition ${
+                  isActive("/admin/support")
+                    ? "bg-[#f27a2e] text-white shadow"
+                    : "text-amber-200 hover:bg-slate-800"
+                }`}
+              >
+                <div className="flex items-center space-x-3">
+                  <LifeBuoy className="w-4 h-4" />
+                  <span>Support Desk</span>
+                </div>
+                {adminUnreadSupport > 0 && (
+                  <span className="px-2 py-0.5 text-[11px] bg-[#f27a2e] text-white font-bold rounded-full border border-white/20">
+                    {adminUnreadSupport}
                   </span>
                 )}
               </Link>

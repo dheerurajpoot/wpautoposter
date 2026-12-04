@@ -1650,3 +1650,109 @@ dashboardRouter.post(['/pipeline/run-now', '/run-now'], async (req: Request, res
         res.status(500).json({ ok: false, error: err.message });
     }
 });
+
+// ── USER SUPPORT TICKETS & MESSAGING ────────────────────────────────
+
+dashboardRouter.get('/support/tickets', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const result = await tenantStore.getUserSupportTickets(user.id);
+        res.json(result);
+    } catch (err: any) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+dashboardRouter.post('/support/tickets', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const { subject, category, priority, message, projectId } = req.body || {};
+
+        if (!subject || !String(subject).trim()) {
+            res.status(400).json({ error: 'Please enter a subject for your support request.' });
+            return;
+        }
+        if (!message || !String(message).trim()) {
+            res.status(400).json({ error: 'Please describe your problem or question.' });
+            return;
+        }
+
+        const profile = await tenantStore.getProfile(user.id).catch(() => null);
+        const created = await tenantStore.createSupportTicket({
+            userId: user.id,
+            senderName: profile?.full_name || user.email || 'User',
+            subject: String(subject),
+            category: category ? String(category) : 'general',
+            priority: priority ? String(priority) : 'normal',
+            projectId: projectId ? String(projectId) : null,
+            message: String(message),
+        });
+
+        res.json({ ok: true, ...created });
+    } catch (err: any) {
+        res.status(400).json({ error: err.message });
+    }
+});
+
+dashboardRouter.get('/support/tickets/:ticketId', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const ticketId = req.params.ticketId as string;
+        const detail = await tenantStore.getSupportTicketDetail(ticketId, {
+            userId: user.id,
+            markReadFor: 'user',
+        });
+        if (!detail) {
+            res.status(404).json({ error: 'Support request not found' });
+            return;
+        }
+        res.json(detail);
+    } catch (err: any) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+dashboardRouter.post('/support/tickets/:ticketId/messages', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const ticketId = req.params.ticketId as string;
+        const body = req.body?.body ?? req.body?.message;
+
+        if (!body || !String(body).trim()) {
+            res.status(400).json({ error: 'Message cannot be empty' });
+            return;
+        }
+
+        const profile = await tenantStore.getProfile(user.id).catch(() => null);
+        const result = await tenantStore.addSupportMessage({
+            ticketId,
+            senderId: user.id,
+            senderRole: 'user',
+            senderName: profile?.full_name || user.email || 'User',
+            body: String(body),
+            restrictToUserId: user.id,
+        });
+
+        res.json({ ok: true, ...result });
+    } catch (err: any) {
+        res.status(400).json({ error: err.message });
+    }
+});
+
+dashboardRouter.patch('/support/tickets/:ticketId/status', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const ticketId = req.params.ticketId as string;
+        const status = String(req.body?.status || '').toLowerCase();
+
+        if (!['open', 'resolved'].includes(status)) {
+            res.status(400).json({ error: 'Users can set ticket status to open or resolved' });
+            return;
+        }
+
+        const ticket = await tenantStore.updateSupportTicket(ticketId, { status }, user.id);
+        res.json({ ok: true, ticket });
+    } catch (err: any) {
+        res.status(400).json({ error: err.message });
+    }
+});

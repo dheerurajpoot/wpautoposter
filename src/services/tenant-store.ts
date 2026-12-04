@@ -144,6 +144,47 @@ export interface PipelineRunRecord {
     created_at: string;
 }
 
+export type SupportTicketCategory = 'wordpress' | 'publishing' | 'billing' | 'account' | 'feature' | 'general';
+export type SupportTicketPriority = 'low' | 'normal' | 'high' | 'urgent';
+export type SupportTicketStatus = 'open' | 'in_progress' | 'answered' | 'resolved' | 'closed';
+
+export interface SupportTicketRecord {
+    id: string;
+    user_id: string;
+    project_id?: string | null;
+    project_name?: string | null;
+    wp_base_url?: string | null;
+    subject: string;
+    category: SupportTicketCategory | string;
+    priority: SupportTicketPriority | string;
+    status: SupportTicketStatus | string;
+    unread_by_admin: boolean;
+    unread_by_user: boolean;
+    messages_count?: number;
+    last_message_preview?: string;
+    last_sender_role?: 'user' | 'admin' | null;
+    last_message_at: string;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface AdminSupportTicketRecord extends SupportTicketRecord {
+    user_email: string;
+    user_full_name: string;
+    user_tier: string;
+    user_whatsapp?: string;
+}
+
+export interface SupportMessageRecord {
+    id: string;
+    ticket_id: string;
+    sender_id: string;
+    sender_role: 'user' | 'admin';
+    sender_name: string;
+    body: string;
+    created_at: string;
+}
+
 /**
  * Calculates a rolling 1-month expiry date from the given date.
  * If bought on the 20th of a month, it will be valid until the 20th of the next month.
@@ -383,6 +424,31 @@ export class TenantStore {
                     user_id TEXT PRIMARY KEY,
                     whatsapp_number TEXT NOT NULL DEFAULT '',
                     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+
+                CREATE TABLE IF NOT EXISTS support_tickets (
+                    id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    project_id TEXT,
+                    subject TEXT NOT NULL,
+                    category TEXT NOT NULL DEFAULT 'general',
+                    priority TEXT NOT NULL DEFAULT 'normal',
+                    status TEXT NOT NULL DEFAULT 'open',
+                    unread_by_admin INTEGER NOT NULL DEFAULT 1,
+                    unread_by_user INTEGER NOT NULL DEFAULT 0,
+                    last_message_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+
+                CREATE TABLE IF NOT EXISTS support_messages (
+                    id TEXT PRIMARY KEY,
+                    ticket_id TEXT NOT NULL,
+                    sender_id TEXT NOT NULL,
+                    sender_role TEXT NOT NULL,
+                    sender_name TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
                 );
             `);
         } catch (migErr) {
@@ -3832,6 +3898,617 @@ export class TenantStore {
             return;
         }
         this.sqliteDb!.prepare('DELETE FROM payment_records WHERE id = ?').run(paymentId);
+    }
+
+    // ── SUPPORT TICKETS & CONVERSATIONS (USER ↔ ADMIN) ───────────────────
+
+    private isMissingSupportTableError(error: any): boolean {
+        const code = String(error?.code || '');
+        const msg = String(error?.message || '').toLowerCase();
+        return (
+            code === '42P01' ||
+            code === 'PGRST205' ||
+            msg.includes('support_tickets') && (msg.includes('does not exist') || msg.includes('could not find')) ||
+            msg.includes('support_messages') && (msg.includes('does not exist') || msg.includes('could not find'))
+        );
+    }
+
+    private normalizeSupportTicketRow(row: any): SupportTicketRecord {
+        return {
+            id: String(row.id),
+            user_id: String(row.user_id),
+            project_id: row.project_id ? String(row.project_id) : null,
+            subject: String(row.subject || ''),
+            category: String(row.category || 'general'),
+            priority: String(row.priority || 'normal'),
+            status: String(row.status || 'open'),
+            unread_by_admin: Boolean(row.unread_by_admin),
+            unread_by_user: Boolean(row.unread_by_user),
+            last_message_at: String(row.last_message_at || row.updated_at || row.created_at || new Date().toISOString()),
+            created_at: String(row.created_at || new Date().toISOString()),
+            updated_at: String(row.updated_at || row.created_at || new Date().toISOString()),
+        };
+    }
+
+    async createSupportTicket(params: {
+        userId: string;
+        senderName: string;
+        subject: string;
+        category?: string;
+        priority?: string;
+        projectId?: string | null;
+        message: string;
+    }): Promise<{ ticket: SupportTicketRecord; messages: SupportMessageRecord[] }> {
+        const nowIso = new Date().toISOString();
+        const ticketId = uuid();
+        const messageId = uuid();
+        const subject = params.subject.trim().slice(0, 180);
+        const body = params.message.trim();
+        const category = (params.category || 'general').trim().toLowerCase();
+        const priority = ['low', 'normal', 'high', 'urgent'].includes((params.priority || '').toLowerCase())
+            ? (params.priority || 'normal').toLowerCase()
+            : 'normal';
+        const projectId = params.projectId?.trim() || null;
+
+        if (!subject) throw new Error('Subject is required');
+        if (!body) throw new Error('Please describe your issue');
+
+        if (this.isSupabase && this.supabase) {
+            const { data: ticketRow, error: tErr } = await this.supabase
+                .from('support_tickets')
+                .insert({
+                    id: ticketId,
+                    user_id: params.userId,
+                    project_id: projectId,
+                    subject,
+                    category,
+                    priority,
+                    status: 'open',
+                    unread_by_admin: true,
+                    unread_by_user: false,
+                    last_message_at: nowIso,
+                    created_at: nowIso,
+                    updated_at: nowIso,
+                })
+                .select()
+                .single();
+
+            if (!tErr && ticketRow) {
+                const { data: msgRow, error: mErr } = await this.supabase
+                    .from('support_messages')
+                    .insert({
+                        id: messageId,
+                        ticket_id: ticketRow.id,
+                        sender_id: params.userId,
+                        sender_role: 'user',
+                        sender_name: params.senderName || 'User',
+                        body,
+                        created_at: nowIso,
+                    })
+                    .select()
+                    .single();
+                if (mErr) throw new Error(mErr.message);
+
+                const ticket = this.normalizeSupportTicketRow(ticketRow);
+                const message = msgRow as SupportMessageRecord;
+                return {
+                    ticket: {
+                        ...ticket,
+                        messages_count: 1,
+                        last_message_preview: body.slice(0, 140),
+                        last_sender_role: 'user',
+                    },
+                    messages: [message],
+                };
+            }
+
+            if (tErr && !this.isMissingSupportTableError(tErr)) {
+                throw new Error(tErr.message);
+            }
+            logger.warn('TenantStore: support_tickets table missing in Supabase, falling back to SQLite local store');
+        }
+
+        this.sqliteDb!.transaction(() => {
+            this.sqliteDb!
+                .prepare(`
+                    INSERT INTO support_tickets (
+                        id, user_id, project_id, subject, category, priority, status,
+                        unread_by_admin, unread_by_user, last_message_at, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'open', 1, 0, ?, ?, ?)
+                `)
+                .run(ticketId, params.userId, projectId, subject, category, priority, nowIso, nowIso, nowIso);
+
+            this.sqliteDb!
+                .prepare(`
+                    INSERT INTO support_messages (id, ticket_id, sender_id, sender_role, sender_name, body, created_at)
+                    VALUES (?, ?, ?, 'user', ?, ?, ?)
+                `)
+                .run(messageId, ticketId, params.userId, params.senderName || 'User', body, nowIso);
+        })();
+
+        const ticketRow = this.sqliteDb!.prepare('SELECT * FROM support_tickets WHERE id = ?').get(ticketId);
+        const msgRow = this.sqliteDb!.prepare('SELECT * FROM support_messages WHERE id = ?').get(messageId) as SupportMessageRecord;
+        return {
+            ticket: {
+                ...this.normalizeSupportTicketRow(ticketRow),
+                messages_count: 1,
+                last_message_preview: body.slice(0, 140),
+                last_sender_role: 'user',
+            },
+            messages: [msgRow],
+        };
+    }
+
+    async getUserSupportTickets(userId: string): Promise<{ tickets: SupportTicketRecord[]; unreadCount: number }> {
+        let rawTickets: SupportTicketRecord[] = [];
+        let allMessages: SupportMessageRecord[] = [];
+        let usedSupabase = false;
+
+        if (this.isSupabase && this.supabase) {
+            const { data: tRows, error: tErr } = await this.supabase
+                .from('support_tickets')
+                .select('*')
+                .eq('user_id', userId)
+                .order('last_message_at', { ascending: false });
+
+            if (!tErr && tRows) {
+                usedSupabase = true;
+                rawTickets = tRows.map((r) => this.normalizeSupportTicketRow(r));
+                const ids = rawTickets.map((t) => t.id);
+                if (ids.length > 0) {
+                    const { data: mRows } = await this.supabase
+                        .from('support_messages')
+                        .select('*')
+                        .in('ticket_id', ids)
+                        .order('created_at', { ascending: true });
+                    allMessages = (mRows || []) as SupportMessageRecord[];
+                }
+            } else if (tErr && !this.isMissingSupportTableError(tErr)) {
+                throw new Error(tErr.message);
+            }
+        }
+
+        if (!usedSupabase) {
+            const rows = this.sqliteDb!
+                .prepare('SELECT * FROM support_tickets WHERE user_id = ? ORDER BY last_message_at DESC')
+                .all(userId) as any[];
+            rawTickets = rows.map((r) => this.normalizeSupportTicketRow(r));
+            if (rawTickets.length > 0) {
+                const placeholders = rawTickets.map(() => '?').join(',');
+                allMessages = this.sqliteDb!
+                    .prepare(`SELECT * FROM support_messages WHERE ticket_id IN (${placeholders}) ORDER BY created_at ASC`)
+                    .all(...rawTickets.map((t) => t.id)) as SupportMessageRecord[];
+            }
+        }
+
+        const userProjects = await this.getProjects(userId).catch(() => []);
+        const projectMap = new Map(userProjects.map((p) => [p.id, p]));
+        const msgByTicket = new Map<string, SupportMessageRecord[]>();
+        for (const m of allMessages) {
+            const list = msgByTicket.get(m.ticket_id) || [];
+            list.push(m);
+            msgByTicket.set(m.ticket_id, list);
+        }
+
+        const enriched = rawTickets.map((t) => {
+            const msgs = msgByTicket.get(t.id) || [];
+            const last = msgs[msgs.length - 1];
+            const proj = t.project_id ? projectMap.get(t.project_id) : undefined;
+            return {
+                ...t,
+                project_name: proj?.name || null,
+                wp_base_url: proj?.wp_base_url || null,
+                messages_count: msgs.length,
+                last_message_preview: last ? last.body.slice(0, 140) : '',
+                last_sender_role: last ? last.sender_role : null,
+            };
+        });
+
+        const unreadCount = enriched.filter((t) => t.unread_by_user).length;
+        return { tickets: enriched, unreadCount };
+    }
+
+    async getSupportTicketDetail(
+        ticketId: string,
+        options?: { userId?: string; markReadFor?: 'user' | 'admin' }
+    ): Promise<{ ticket: AdminSupportTicketRecord; messages: SupportMessageRecord[] } | null> {
+        let ticket: SupportTicketRecord | null = null;
+        let messages: SupportMessageRecord[] = [];
+        let usedSupabase = false;
+
+        if (this.isSupabase && this.supabase) {
+            let query = this.supabase.from('support_tickets').select('*').eq('id', ticketId);
+            if (options?.userId) {
+                query = query.eq('user_id', options.userId);
+            }
+            const { data: tRow, error: tErr } = await query.maybeSingle();
+            if (!tErr) {
+                usedSupabase = true;
+                if (!tRow) return null;
+                ticket = this.normalizeSupportTicketRow(tRow);
+
+                if (options?.markReadFor === 'user' && ticket.unread_by_user) {
+                    await this.supabase.from('support_tickets').update({ unread_by_user: false }).eq('id', ticketId);
+                    ticket.unread_by_user = false;
+                } else if (options?.markReadFor === 'admin' && ticket.unread_by_admin) {
+                    await this.supabase.from('support_tickets').update({ unread_by_admin: false }).eq('id', ticketId);
+                    ticket.unread_by_admin = false;
+                }
+
+                const { data: mRows } = await this.supabase
+                    .from('support_messages')
+                    .select('*')
+                    .eq('ticket_id', ticketId)
+                    .order('created_at', { ascending: true });
+                messages = (mRows || []) as SupportMessageRecord[];
+            } else if (!this.isMissingSupportTableError(tErr)) {
+                throw new Error(tErr.message);
+            }
+        }
+
+        if (!usedSupabase) {
+            const row = options?.userId
+                ? this.sqliteDb!.prepare('SELECT * FROM support_tickets WHERE id = ? AND user_id = ?').get(ticketId, options.userId)
+                : this.sqliteDb!.prepare('SELECT * FROM support_tickets WHERE id = ?').get(ticketId);
+            if (!row) return null;
+            ticket = this.normalizeSupportTicketRow(row);
+
+            if (options?.markReadFor === 'user' && ticket.unread_by_user) {
+                this.sqliteDb!.prepare('UPDATE support_tickets SET unread_by_user = 0 WHERE id = ?').run(ticketId);
+                ticket.unread_by_user = false;
+            } else if (options?.markReadFor === 'admin' && ticket.unread_by_admin) {
+                this.sqliteDb!.prepare('UPDATE support_tickets SET unread_by_admin = 0 WHERE id = ?').run(ticketId);
+                ticket.unread_by_admin = false;
+            }
+
+            messages = this.sqliteDb!
+                .prepare('SELECT * FROM support_messages WHERE ticket_id = ? ORDER BY created_at ASC')
+                .all(ticketId) as SupportMessageRecord[];
+        }
+
+        if (!ticket) return null;
+
+        const [profile, projects] = await Promise.all([
+            this.getProfile(ticket.user_id).catch(() => null),
+            this.getProjects(ticket.user_id).catch(() => []),
+        ]);
+        const proj = ticket.project_id ? projects.find((p) => p.id === ticket!.project_id) : undefined;
+        const last = messages[messages.length - 1];
+
+        return {
+            ticket: {
+                ...ticket,
+                user_email: profile?.email || 'Unknown',
+                user_full_name: profile?.full_name || 'User',
+                user_tier: profile?.subscription_tier || 'free',
+                user_whatsapp: profile?.whatsapp_number || '',
+                project_name: proj?.name || null,
+                wp_base_url: proj?.wp_base_url || null,
+                messages_count: messages.length,
+                last_message_preview: last ? last.body.slice(0, 140) : '',
+                last_sender_role: last ? last.sender_role : null,
+            },
+            messages,
+        };
+    }
+
+    async addSupportMessage(params: {
+        ticketId: string;
+        senderId: string;
+        senderRole: 'user' | 'admin';
+        senderName: string;
+        body: string;
+        nextStatus?: string;
+        restrictToUserId?: string;
+    }): Promise<{ message: SupportMessageRecord; ticket: SupportTicketRecord }> {
+        const body = params.body.trim();
+        if (!body) throw new Error('Message cannot be empty');
+
+        const nowIso = new Date().toISOString();
+        const messageId = uuid();
+
+        const validStatuses = ['open', 'in_progress', 'answered', 'resolved', 'closed'];
+        const requestedStatus = params.nextStatus && validStatuses.includes(params.nextStatus) ? params.nextStatus : undefined;
+
+        if (this.isSupabase && this.supabase) {
+            let checkQ = this.supabase.from('support_tickets').select('*').eq('id', params.ticketId);
+            if (params.restrictToUserId) checkQ = checkQ.eq('user_id', params.restrictToUserId);
+            const { data: existing, error: eErr } = await checkQ.maybeSingle();
+
+            if (!eErr) {
+                if (!existing) throw new Error('Support ticket not found');
+                const computedStatus =
+                    requestedStatus ||
+                    (params.senderRole === 'admin'
+                        ? 'answered'
+                        : existing.status === 'resolved' || existing.status === 'closed' || existing.status === 'answered'
+                        ? 'open'
+                        : existing.status);
+
+                const { data: insertedMsg, error: mErr } = await this.supabase
+                    .from('support_messages')
+                    .insert({
+                        id: messageId,
+                        ticket_id: params.ticketId,
+                        sender_id: params.senderId,
+                        sender_role: params.senderRole,
+                        sender_name: params.senderName || (params.senderRole === 'admin' ? 'Support Team' : 'User'),
+                        body,
+                        created_at: nowIso,
+                    })
+                    .select()
+                    .single();
+                if (mErr) throw new Error(mErr.message);
+
+                const { data: updatedTicket, error: uErr } = await this.supabase
+                    .from('support_tickets')
+                    .update({
+                        status: computedStatus,
+                        unread_by_admin: params.senderRole === 'user',
+                        unread_by_user: params.senderRole === 'admin',
+                        last_message_at: nowIso,
+                        updated_at: nowIso,
+                    })
+                    .eq('id', params.ticketId)
+                    .select()
+                    .single();
+                if (uErr) throw new Error(uErr.message);
+
+                return {
+                    message: insertedMsg as SupportMessageRecord,
+                    ticket: this.normalizeSupportTicketRow(updatedTicket),
+                };
+            }
+            if (!this.isMissingSupportTableError(eErr)) {
+                throw new Error(eErr.message);
+            }
+        }
+
+        const existing = params.restrictToUserId
+            ? (this.sqliteDb!.prepare('SELECT * FROM support_tickets WHERE id = ? AND user_id = ?').get(params.ticketId, params.restrictToUserId) as any)
+            : (this.sqliteDb!.prepare('SELECT * FROM support_tickets WHERE id = ?').get(params.ticketId) as any);
+        if (!existing) throw new Error('Support ticket not found');
+
+        const computedStatus =
+            requestedStatus ||
+            (params.senderRole === 'admin'
+                ? 'answered'
+                : existing.status === 'resolved' || existing.status === 'closed' || existing.status === 'answered'
+                ? 'open'
+                : existing.status);
+
+        this.sqliteDb!.transaction(() => {
+            this.sqliteDb!
+                .prepare(`
+                    INSERT INTO support_messages (id, ticket_id, sender_id, sender_role, sender_name, body, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                `)
+                .run(
+                    messageId,
+                    params.ticketId,
+                    params.senderId,
+                    params.senderRole,
+                    params.senderName || (params.senderRole === 'admin' ? 'Support Team' : 'User'),
+                    body,
+                    nowIso
+                );
+
+            this.sqliteDb!
+                .prepare(`
+                    UPDATE support_tickets
+                    SET status = ?, unread_by_admin = ?, unread_by_user = ?, last_message_at = ?, updated_at = ?
+                    WHERE id = ?
+                `)
+                .run(
+                    computedStatus,
+                    params.senderRole === 'user' ? 1 : 0,
+                    params.senderRole === 'admin' ? 1 : 0,
+                    nowIso,
+                    nowIso,
+                    params.ticketId
+                );
+        })();
+
+        const msgRow = this.sqliteDb!.prepare('SELECT * FROM support_messages WHERE id = ?').get(messageId) as SupportMessageRecord;
+        const ticketRow = this.sqliteDb!.prepare('SELECT * FROM support_tickets WHERE id = ?').get(params.ticketId);
+        return {
+            message: msgRow,
+            ticket: this.normalizeSupportTicketRow(ticketRow),
+        };
+    }
+
+    async updateSupportTicket(
+        ticketId: string,
+        patch: { status?: string; priority?: string },
+        restrictToUserId?: string
+    ): Promise<SupportTicketRecord> {
+        const nowIso = new Date().toISOString();
+        const updates: Record<string, any> = { updated_at: nowIso };
+        if (patch.status && ['open', 'in_progress', 'answered', 'resolved', 'closed'].includes(patch.status)) {
+            updates.status = patch.status;
+        }
+        if (patch.priority && ['low', 'normal', 'high', 'urgent'].includes(patch.priority)) {
+            updates.priority = patch.priority;
+        }
+
+        if (this.isSupabase && this.supabase) {
+            let q = this.supabase.from('support_tickets').update(updates).eq('id', ticketId);
+            if (restrictToUserId) q = q.eq('user_id', restrictToUserId);
+            const { data, error } = await q.select().maybeSingle();
+            if (!error) {
+                if (!data) throw new Error('Support ticket not found');
+                return this.normalizeSupportTicketRow(data);
+            }
+            if (!this.isMissingSupportTableError(error)) {
+                throw new Error(error.message);
+            }
+        }
+
+        const existing = restrictToUserId
+            ? this.sqliteDb!.prepare('SELECT * FROM support_tickets WHERE id = ? AND user_id = ?').get(ticketId, restrictToUserId)
+            : this.sqliteDb!.prepare('SELECT * FROM support_tickets WHERE id = ?').get(ticketId);
+        if (!existing) throw new Error('Support ticket not found');
+
+        const setClauses: string[] = ['updated_at = ?'];
+        const values: any[] = [nowIso];
+        if (updates.status) {
+            setClauses.push('status = ?');
+            values.push(updates.status);
+        }
+        if (updates.priority) {
+            setClauses.push('priority = ?');
+            values.push(updates.priority);
+        }
+        values.push(ticketId);
+
+        this.sqliteDb!.prepare(`UPDATE support_tickets SET ${setClauses.join(', ')} WHERE id = ?`).run(...values);
+        const updated = this.sqliteDb!.prepare('SELECT * FROM support_tickets WHERE id = ?').get(ticketId);
+        return this.normalizeSupportTicketRow(updated);
+    }
+
+    async getAllSupportTicketsAdmin(filters?: {
+        status?: string;
+        category?: string;
+        search?: string;
+    }): Promise<{
+        tickets: AdminSupportTicketRecord[];
+        stats: {
+            total: number;
+            open: number;
+            inProgress: number;
+            answered: number;
+            resolved: number;
+            unreadByAdmin: number;
+        };
+    }> {
+        let rawTickets: SupportTicketRecord[] = [];
+        let allMessages: SupportMessageRecord[] = [];
+        let usedSupabase = false;
+
+        if (this.isSupabase && this.supabase) {
+            const { data: tRows, error: tErr } = await this.supabase
+                .from('support_tickets')
+                .select('*')
+                .order('last_message_at', { ascending: false });
+
+            if (!tErr && tRows) {
+                usedSupabase = true;
+                rawTickets = tRows.map((r) => this.normalizeSupportTicketRow(r));
+                if (rawTickets.length > 0) {
+                    const { data: mRows } = await this.supabase
+                        .from('support_messages')
+                        .select('*')
+                        .order('created_at', { ascending: true });
+                    allMessages = (mRows || []) as SupportMessageRecord[];
+                }
+            } else if (tErr && !this.isMissingSupportTableError(tErr)) {
+                throw new Error(tErr.message);
+            }
+        }
+
+        if (!usedSupabase) {
+            const rows = this.sqliteDb!
+                .prepare('SELECT * FROM support_tickets ORDER BY last_message_at DESC')
+                .all() as any[];
+            rawTickets = rows.map((r) => this.normalizeSupportTicketRow(r));
+            if (rawTickets.length > 0) {
+                allMessages = this.sqliteDb!
+                    .prepare('SELECT * FROM support_messages ORDER BY created_at ASC')
+                    .all() as SupportMessageRecord[];
+            }
+        }
+
+        const profiles = await this.getAllProfiles().catch(() => []);
+        const profileMap = new Map(profiles.map((p) => [p.id, p]));
+
+        // Map any referenced project IDs to names/URLs
+        const uniqueUserIds = Array.from(new Set(rawTickets.map((t) => t.user_id)));
+        const projectMap = new Map<string, ProjectRecord>();
+        await Promise.all(
+            uniqueUserIds.map(async (uid) => {
+                const projs = await this.getProjects(uid).catch(() => []);
+                for (const p of projs) projectMap.set(p.id, p);
+            })
+        );
+
+        const msgByTicket = new Map<string, SupportMessageRecord[]>();
+        for (const m of allMessages) {
+            const list = msgByTicket.get(m.ticket_id) || [];
+            list.push(m);
+            msgByTicket.set(m.ticket_id, list);
+        }
+
+        const allEnriched: AdminSupportTicketRecord[] = rawTickets.map((t) => {
+            const prof = profileMap.get(t.user_id);
+            const proj = t.project_id ? projectMap.get(t.project_id) : undefined;
+            const msgs = msgByTicket.get(t.id) || [];
+            const last = msgs[msgs.length - 1];
+            return {
+                ...t,
+                user_email: prof?.email || 'Unknown',
+                user_full_name: prof?.full_name || 'User',
+                user_tier: prof?.subscription_tier || 'free',
+                user_whatsapp: prof?.whatsapp_number || '',
+                project_name: proj?.name || null,
+                wp_base_url: proj?.wp_base_url || null,
+                messages_count: msgs.length,
+                last_message_preview: last ? last.body.slice(0, 160) : '',
+                last_sender_role: last ? last.sender_role : null,
+            };
+        });
+
+        const stats = {
+            total: allEnriched.length,
+            open: allEnriched.filter((t) => t.status === 'open').length,
+            inProgress: allEnriched.filter((t) => t.status === 'in_progress').length,
+            answered: allEnriched.filter((t) => t.status === 'answered').length,
+            resolved: allEnriched.filter((t) => t.status === 'resolved' || t.status === 'closed').length,
+            unreadByAdmin: allEnriched.filter((t) => t.unread_by_admin).length,
+        };
+
+        let filtered = allEnriched;
+        if (filters?.status && filters.status !== 'all') {
+            if (filters.status === 'needs_reply') {
+                filtered = filtered.filter(
+                    (t) => t.unread_by_admin || t.status === 'open' || t.last_sender_role === 'user'
+                );
+            } else if (filters.status === 'resolved') {
+                filtered = filtered.filter((t) => t.status === 'resolved' || t.status === 'closed');
+            } else {
+                filtered = filtered.filter((t) => t.status === filters.status);
+            }
+        }
+        if (filters?.category && filters.category !== 'all') {
+            filtered = filtered.filter((t) => t.category === filters.category);
+        }
+        if (filters?.search && filters.search.trim()) {
+            const q = filters.search.trim().toLowerCase();
+            filtered = filtered.filter(
+                (t) =>
+                    t.subject.toLowerCase().includes(q) ||
+                    t.user_email.toLowerCase().includes(q) ||
+                    t.user_full_name.toLowerCase().includes(q) ||
+                    (t.last_message_preview || '').toLowerCase().includes(q) ||
+                    (t.project_name || '').toLowerCase().includes(q) ||
+                    t.id.toLowerCase().includes(q)
+            );
+        }
+
+        return { tickets: filtered, stats };
+    }
+
+    async deleteSupportTicketAdmin(ticketId: string): Promise<void> {
+        if (this.isSupabase && this.supabase) {
+            const { error } = await this.supabase.from('support_tickets').delete().eq('id', ticketId);
+            if (!error) return;
+            if (!this.isMissingSupportTableError(error)) {
+                throw new Error(error.message);
+            }
+        }
+        this.sqliteDb!.transaction(() => {
+            this.sqliteDb!.prepare('DELETE FROM support_messages WHERE ticket_id = ?').run(ticketId);
+            this.sqliteDb!.prepare('DELETE FROM support_tickets WHERE id = ?').run(ticketId);
+        })();
     }
 }
 

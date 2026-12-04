@@ -11,7 +11,7 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-white text-slate-900 flex flex-col font-sans">
+    <div className="wp-public-site min-h-screen flex flex-col">
       <PublicNavbar />
 
       <section className="pt-20 pb-12 bg-slate-50 border-b border-slate-100">
@@ -86,7 +86,7 @@ export default function PrivacyPage() {
             <li>The right to restrict or object to certain processing activities.</li>
           </ul>
           <p>
-            To exercise these rights, please email us at <a href="mailto:privacy@wpautoposter.com" className="text-emerald-700 font-semibold underline">privacy@wpautoposter.com</a>.
+            To exercise these rights, please email us at <a href="mailto:amitkumarteam90@gmail.com" className="text-emerald-700 font-semibold underline">amitkumarteam90@gmail.com</a>.
           </p>
         </div>
 
@@ -108,8 +108,8 @@ export default function PrivacyPage() {
           <h2 className="text-base font-bold text-slate-900">9. Contact Our Privacy Officer</h2>
           <p>
             If you have questions or concerns regarding this Privacy Policy or our security practices, contact us at{" "}
-            <a href="mailto:privacy@wpautoposter.com" className="text-emerald-700 font-semibold underline">
-              privacy@wpautoposter.com
+            <a href="mailto:amitkumarteam90@gmail.com" className="text-emerald-700 font-semibold underline">
+              amitkumarteam90@gmail.com
             </a>{" "}
             or visit our{" "}
             <Link href="/contact" className="text-emerald-700 font-semibold underline">

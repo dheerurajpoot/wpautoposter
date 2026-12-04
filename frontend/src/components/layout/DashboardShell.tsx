@@ -28,12 +28,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-900">
-        <div className="flex flex-col items-center space-y-3 text-white">
-          <div className="p-3 bg-indigo-600/30 text-indigo-400 rounded-2xl animate-pulse">
-            <Sparkles className="w-8 h-8" />
-          </div>
-          <p className="text-sm font-medium text-slate-300">Loading WP Autopilot...</p>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "#fdf8f0" }}>
+        <div className="flex flex-col items-center space-y-3">
+          <img src="/favicon.png" alt="WPAutoPoster" className="w-12 h-12 rounded-2xl animate-pulse" />
+          <p className="text-sm font-semibold" style={{ color: "#1d293f" }}>Loading WPAutoPoster...</p>
         </div>
       </div>
     );

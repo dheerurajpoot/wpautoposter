@@ -1,246 +1,336 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { PublicNavbar } from "@/components/public/PublicNavbar";
 import { PublicFooter } from "@/components/public/PublicFooter";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { useToast } from "@/components/ui/toast";
-import {
-  Mail,
-  MessageSquare,
-  Clock,
-  Send,
-  HelpCircle,
-  Building,
-  CheckCircle2,
-  Sparkles,
-  Phone,
-} from "lucide-react";
-import Link from "next/link";
+import { RedesignIcon } from "@/components/public/RedesignIcons";
+import "@/styles/public-redesign.css";
+
+const CONTACT_EMAIL = "amitkumarteam90@gmail.com";
 
 export default function ContactPage() {
-  const { showToast } = useToast();
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [inquiryType, setInquiryType] = useState("support");
-  const [subject, setSubject] = useState("");
-  const [message, setMessage] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-
-    // Simulate submission
-    setTimeout(() => {
-      setSubmitting(false);
-      setSubmitted(true);
-      showToast("Thank you! Your message has been received. Our team will get back to you shortly.", "success");
-    }, 800);
+  const handleCopyEmail = () => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(CONTACT_EMAIL).catch(() => {});
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 flex flex-col font-sans">
+    <div className="wp-public-site">
       <PublicNavbar />
 
-      {/* Header */}
-      <section className="pt-20 pb-12 bg-gradient-to-b from-slate-50 to-white border-b border-slate-100">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
-            <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
-            <span>We&apos;re Here to Help</span>
+      <main id="top">
+        {/* ── EDITORIAL HERO ───────────────────────────────────────────────── */}
+        <section className="sub-hero sec-grid">
+          <div className="wrap">
+            <span className="ey">
+              <RedesignIcon name="chat" />
+              <span>We&apos;re Here to Help</span>
+            </span>
+            <h1>
+              Get in Touch with <span className="hl">Our Team</span>
+            </h1>
+            <p>
+              Questions about WordPress REST API setup, Agency multi-site limits, billing, or custom Prompt Studio
+              workflows? Reach out to us directly by email or WhatsApp.
+            </p>
           </div>
-          <h1 className="text-3xl sm:text-5xl font-extrabold text-slate-950 tracking-tight">
-            Get in Touch with Our Team
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto leading-relaxed">
-            Have questions about our WordPress integration, custom enterprise agency limits, or technical troubleshooting? Send us a message and our engineers will assist you.
-          </p>
-        </div>
-      </section>
+        </section>
 
-      {/* Main Contact Grid */}
-      <section className="py-16 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-          {/* Left Form Column */}
-          <div className="lg:col-span-7 bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
-            {submitted ? (
-              <div className="text-center py-12 space-y-4">
-                <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-6 h-6" />
-                </div>
-                <h3 className="text-xl font-bold text-slate-900">Message Delivered!</h3>
-                <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-                  Thank you for reaching out, <strong>{fullName}</strong>. A support specialist has received your inquiry and will email you back at <strong>{email}</strong> within 12 hours.
-                </p>
-                <Button
-                  onClick={() => {
-                    setSubmitted(false);
-                    setMessage("");
-                    setSubject("");
+        {/* ── DIRECT CONTACT CARDS ─────────────────────────────────────────── */}
+        <section>
+          <div className="wrap" style={{ maxWidth: 920 }}>
+            <div style={{ display: "grid", gap: 22 }}>
+              {/* Primary Email Contact Card */}
+              <div
+                className="ed-card"
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 18,
+                  padding: "32px 28px",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    justifyContent: "space-between",
+                    gap: 20,
+                    flexWrap: "wrap",
                   }}
-                  variant="outline"
-                  size="sm"
-                  className="text-xs font-semibold"
                 >
-                  Send Another Message
-                </Button>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-                      Full Name <span className="text-red-500">*</span>
-                    </label>
-                    <Input
-                      type="text"
-                      required
-                      placeholder="Jane Doe"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="h-10 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-                      Email Address <span className="text-red-500">*</span>
-                    </label>
-                    <Input
-                      type="email"
-                      required
-                      placeholder="jane@company.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="h-10 text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-                      Inquiry Category
-                    </label>
-                    <select
-                      value={inquiryType}
-                      onChange={(e) => setInquiryType(e.target.value)}
-                      className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 16, minWidth: 260, flex: 1 }}>
+                    <span
+                      style={{
+                        width: 52,
+                        height: 52,
+                        borderRadius: 15,
+                        background: "var(--peach)",
+                        color: "var(--orange-ink)",
+                        border: "1px solid rgba(242, 122, 46, 0.3)",
+                        display: "grid",
+                        placeItems: "center",
+                        fontSize: 23,
+                        flexShrink: 0,
+                      }}
                     >
-                      <option value="support">Technical Support</option>
-                      <option value="sales">Sales &amp; Agency Pricing</option>
-                      <option value="billing">Billing &amp; Payments</option>
-                      <option value="partnership">Feature Request &amp; Partnership</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-                      Subject <span className="text-red-500">*</span>
-                    </label>
-                    <Input
-                      type="text"
-                      required
-                      placeholder="e.g. Question about WordPress Application Passwords"
-                      value={subject}
-                      onChange={(e) => setSubject(e.target.value)}
-                      className="h-10 text-xs"
-                    />
+                      <RedesignIcon name="mail" />
+                    </span>
+                    <div>
+                      <span
+                        style={{
+                          display: "inline-block",
+                          font: '700 10.5px "JetBrains Mono", monospace',
+                          letterSpacing: "0.08em",
+                          textTransform: "uppercase",
+                          color: "var(--orange-ink)",
+                          marginBottom: 4,
+                        }}
+                      >
+                        Direct Email Support
+                      </span>
+                      <h2 style={{ fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 800, marginBottom: 6 }}>
+                        Email Us Anytime
+                      </h2>
+                      <p style={{ margin: 0, color: "var(--mute)", fontSize: 14, maxWidth: "48ch" }}>
+                        For technical support, onboarding assistance, agency plans, billing questions, or partnerships,
+                        write directly to our team:
+                      </p>
+                    </div>
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-                    Your Message <span className="text-red-500">*</span>
-                  </label>
-                  <Textarea
-                    required
-                    rows={5}
-                    placeholder="Describe how we can help you in detail..."
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    className="text-xs"
-                  />
-                </div>
-
-                <Button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-6 py-2.5 h-11 shadow-md shadow-emerald-600/20"
+                {/* Highlighted Email Strip */}
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 14,
+                    flexWrap: "wrap",
+                    padding: "16px 18px",
+                    borderRadius: 14,
+                    background: "var(--bg)",
+                    border: "1px solid var(--line-md)",
+                  }}
                 >
-                  <Send className="w-3.5 h-3.5 mr-2" />
-                  <span>{submitting ? "Sending Message..." : "Send Message"}</span>
-                </Button>
-              </form>
-            )}
-          </div>
+                  <a
+                    href={`mailto:${CONTACT_EMAIL}`}
+                    style={{
+                      font: '700 clamp(15px, 2.2vw, 19px) "JetBrains Mono", monospace',
+                      color: "var(--blue)",
+                      wordBreak: "break-all",
+                    }}
+                  >
+                    {CONTACT_EMAIL}
+                  </a>
 
-          {/* Right Information Column */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
-              <h3 className="text-sm font-bold text-slate-900">Direct Support Channels</h3>
-              <ul className="space-y-3.5 text-xs text-slate-600">
-                <li className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-                    <Mail className="w-4 h-4 text-emerald-700" />
-                  </div>
-                  <div>
-                    <div className="font-semibold text-slate-900">Email Inquiries</div>
-                    <a href="mailto:support@wpautoposter.com" className="text-emerald-700 font-semibold hover:underline">
-                      support@wpautoposter.com
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      onClick={handleCopyEmail}
+                      className="btn sm"
+                      style={
+                        copied
+                          ? {
+                              background: "var(--emerald-soft)",
+                              borderColor: "#bbf7d0",
+                              color: "#15803d",
+                            }
+                          : undefined
+                      }
+                    >
+                      <RedesignIcon name={copied ? "check" : "mail"} />
+                      <span>{copied ? "Copied Email!" : "Copy Email"}</span>
+                    </button>
+
+                    <a href={`mailto:${CONTACT_EMAIL}`} className="btn p sm">
+                      <span>Send Email</span>
+                      <RedesignIcon name="arrow" />
                     </a>
                   </div>
-                </li>
-                <li className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-                    <Phone className="w-4 h-4 text-emerald-700" />
-                  </div>
-                  <div>
-                    <div className="font-semibold text-slate-900">WhatsApp Live Support</div>
-                    <a
-                      href="https://wa.me/917755089819"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-emerald-700 font-semibold hover:underline"
-                    >
-                      +91 77550 89819
-                    </a>
-                    <p className="text-[11px] text-slate-500">Instant chat support on WhatsApp</p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-teal-100 text-teal-800 flex items-center justify-center shrink-0">
-                    <Clock className="w-4 h-4 text-teal-700" />
-                  </div>
-                  <div>
-                    <div className="font-semibold text-slate-900">Support Hours &amp; SLA</div>
-                    <p className="text-slate-500">Monday – Saturday: 9:00 AM – 8:00 PM (IST / UTC+5:30)</p>
-                    <p className="text-[11px] text-emerald-700 font-semibold">Average ticket resolution: under 12 hours</p>
-                  </div>
-                </li>
-              </ul>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-emerald-50/60 border border-emerald-100 space-y-3">
-              <div className="flex items-center gap-2 text-emerald-950 font-bold text-sm">
-                <HelpCircle className="w-4 h-4 text-emerald-600" />
-                <span>Looking for Immediate Answers?</span>
+                </div>
               </div>
-              <p className="text-xs text-emerald-800 leading-relaxed">
-                Many common questions regarding WordPress Application Passwords, RankMath SEO metadata, and billing are answered in our documentation.
-              </p>
-              <Link href="/faq" className="inline-block text-xs font-bold text-emerald-700 hover:text-emerald-900 underline">
-                Browse Frequently Asked Questions →
-              </Link>
+
+              {/* Secondary Row: WhatsApp + Support Hours + Free Trial */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+                  gap: 20,
+                  alignItems: "stretch",
+                }}
+              >
+                {/* WhatsApp & Hours Dark Card */}
+                <div className="ed-dark-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  <div
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 7,
+                      alignSelf: "flex-start",
+                      padding: "4px 11px",
+                      borderRadius: 99,
+                      background: "rgba(22, 163, 74, 0.2)",
+                      border: "1px solid rgba(110, 231, 183, 0.38)",
+                      color: "#6ee7b7",
+                      font: '700 10.5px "JetBrains Mono", monospace',
+                      letterSpacing: "0.06em",
+                    }}
+                  >
+                    <span className="dot" style={{ width: 7, height: 7 }} />
+                    <span>LIVE CHANNELS &amp; HOURS</span>
+                  </div>
+
+                  <a
+                    href="https://wa.me/917755089819"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: 12,
+                      padding: "13px 14px",
+                      borderRadius: 14,
+                      background: "rgba(22, 163, 74, 0.14)",
+                      border: "1px solid rgba(110, 231, 183, 0.3)",
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 38,
+                        height: 38,
+                        borderRadius: 11,
+                        background: "linear-gradient(135deg, #22c55e, #16a34a)",
+                        color: "#fff",
+                        display: "grid",
+                        placeItems: "center",
+                        fontSize: 18,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <RedesignIcon name="phone" />
+                    </span>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 14, color: "#fff" }}>WhatsApp Live Support</div>
+                      <div
+                        style={{
+                          font: '700 13px "JetBrains Mono", monospace',
+                          color: "#86efac",
+                          marginTop: 2,
+                        }}
+                      >
+                        +91 77550 89819 →
+                      </div>
+                      <div style={{ fontSize: 12, color: "#bac7db", marginTop: 2 }}>
+                        Instant onboarding &amp; REST API troubleshooting
+                      </div>
+                    </div>
+                  </a>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: 12,
+                      padding: "13px 14px",
+                      borderRadius: 14,
+                      background: "rgba(255, 255, 255, 0.05)",
+                      border: "1px solid rgba(255, 255, 255, 0.1)",
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 38,
+                        height: 38,
+                        borderRadius: 11,
+                        background: "rgba(37, 99, 235, 0.22)",
+                        color: "#93c5fd",
+                        display: "grid",
+                        placeItems: "center",
+                        fontSize: 18,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <RedesignIcon name="clock" />
+                    </span>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 14, color: "#fff" }}>Support Hours &amp; SLA</div>
+                      <div style={{ fontSize: 12.5, color: "#d8e1ee", marginTop: 2 }}>
+                        Monday – Saturday · 9:00 AM – 8:00 PM (IST / UTC+5:30)
+                      </div>
+                      <div
+                        style={{
+                          font: '600 11.5px "JetBrains Mono", monospace',
+                          color: "#6ee7b7",
+                          marginTop: 3,
+                        }}
+                      >
+                        Avg. email reply: under 12 hours
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick Resources Card */}
+                <div
+                  className="ed-card"
+                  style={{
+                    background: "linear-gradient(180deg, #fff6ef 0%, #ffffff 65%)",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    gap: 16,
+                  }}
+                >
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 10 }}>
+                      <span
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: 10,
+                          background: "var(--peach)",
+                          color: "var(--orange-ink)",
+                          display: "grid",
+                          placeItems: "center",
+                          fontSize: 17,
+                        }}
+                      >
+                        <RedesignIcon name="spark" />
+                      </span>
+                      <h3 style={{ fontSize: 19, fontWeight: 800 }}>Already a Customer?</h3>
+                    </div>
+                    <p style={{ margin: "0 0 12px", fontSize: 13.8, color: "var(--mute)", lineHeight: 1.6 }}>
+                      Sign in to your dashboard and open the built-in <strong style={{ color: "var(--ink)" }}>Support</strong>{" "}
+                      tab to track tickets and receive direct solutions from our team, or start your 3-article free
+                      trial right away.
+                    </p>
+                  </div>
+
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                    <Link className="btn p sm" href="/login?mode=signup">
+                      <span>Start Free Trial</span>
+                      <RedesignIcon name="arrow" />
+                    </Link>
+                    <Link className="btn sm" href="/login?mode=signin">
+                      Open Support Portal
+                    </Link>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
       <PublicFooter />
     </div>
   );
 }
-

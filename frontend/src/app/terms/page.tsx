@@ -11,7 +11,7 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-white text-slate-900 flex flex-col font-sans">
+    <div className="wp-public-site min-h-screen flex flex-col">
       <PublicNavbar />
 
       <section className="pt-20 pb-12 bg-slate-50 border-b border-slate-100">
@@ -107,8 +107,8 @@ export default function TermsPage() {
           <h2 className="text-base font-bold text-slate-900">10. Contact Us</h2>
           <p>
             For legal inquiries or questions regarding these Terms of Service, please contact us at{" "}
-            <a href="mailto:legal@wpautoposter.com" className="text-emerald-700 font-semibold underline">
-              legal@wpautoposter.com
+            <a href="mailto:amitkumarteam90@gmail.com" className="text-emerald-700 font-semibold underline">
+              amitkumarteam90@gmail.com
             </a>{" "}
             or submit a request via our{" "}
             <Link href="/contact" className="text-emerald-700 font-semibold underline">

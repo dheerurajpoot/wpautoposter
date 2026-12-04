@@ -26,6 +26,7 @@ import {
   Settings,
   Sparkles,
   CalendarClock,
+  LifeBuoy,
 } from "lucide-react";
 
 interface AdminOverviewData {
@@ -262,7 +263,7 @@ export function AdminDashboardTab() {
       </div>
 
       {/* ── QUICK ADMIN ACTIONS ─────────────────────────────────────── */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Link
           href="/admin/keywords"
           className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:border-emerald-400 hover:shadow-md transition group"
@@ -308,6 +309,22 @@ export function AdminDashboardTab() {
           <div className="mt-4 font-bold text-slate-900 text-sm">Subscriptions &amp; Transactions</div>
           <p className="text-xs text-slate-500 mt-1">
             Review all PayU, USDT Crypto &amp; manual transactions, approve upgrades, and manage wallets.
+          </p>
+        </Link>
+
+        <Link
+          href="/admin/support"
+          className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:border-[#f27a2e] hover:shadow-md transition group"
+        >
+          <div className="flex items-center justify-between">
+            <div className="p-2.5 rounded-xl group-hover:scale-105 transition" style={{ background: "#fdece0", color: "#c6510c" }}>
+              <LifeBuoy className="w-5 h-5" />
+            </div>
+            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#f27a2e] group-hover:translate-x-1 transition" />
+          </div>
+          <div className="mt-4 font-bold text-slate-900 text-sm">Support Desk</div>
+          <p className="text-xs text-slate-500 mt-1">
+            Read customer problems, inspect their site context, and reply directly with solutions.
           </p>
         </Link>
       </div>

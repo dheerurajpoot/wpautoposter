@@ -116,7 +116,7 @@ export default function FaqPage() {
   });
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 flex flex-col font-sans">
+    <div className="wp-public-site min-h-screen flex flex-col">
       <PublicNavbar />
 
       {/* Header */}

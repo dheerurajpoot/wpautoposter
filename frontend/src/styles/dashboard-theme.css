@@ -1,0 +1,139 @@
+/* WPAutoPoster Authenticated Dashboard Theme (Scoped under .wp-dashboard-shell) */
+
+.wp-dashboard-shell {
+  --db-bg: #fdf8f0;
+  --db-bg-soft: #faf2e4;
+  --db-sf: #ffffff;
+  --db-sf-tint: #f8f3eb;
+  --db-ink: #1d293f;
+  --db-mute: #5a6578;
+  --db-line: rgba(29, 41, 63, 0.09);
+  --db-line-md: rgba(29, 41, 63, 0.15);
+  --db-blue: #2563eb;
+  --db-blue-hv: #1d4ed8;
+  --db-blue-soft: #eef4ff;
+  --db-orange: #f27a2e;
+  --db-orange-ink: #c6510c;
+  --db-peach: #fdece0;
+  --db-emerald: #16a34a;
+  --db-emerald-soft: #eaf9ef;
+  --db-navy: #162033;
+  --db-navy-deep: #0d1526;
+
+  font-family: "Instrument Sans", system-ui, -apple-system, sans-serif;
+  color: var(--db-ink);
+  background-color: var(--db-bg);
+}
+
+.wp-dashboard-shell h1,
+.wp-dashboard-shell h2,
+.wp-dashboard-shell h3 {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.wp-dashboard-shell .font-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Main workspace warm parchment canvas with subtle top radial light */
+.wp-dashboard-main {
+  background-color: #fdf8f0;
+  background-image:
+    radial-gradient(ellipse 70% 340px at 78% 0%, rgba(251, 204, 140, 0.22), transparent 72%),
+    radial-gradient(ellipse 50% 280px at 12% 100%, rgba(37, 99, 235, 0.04), transparent 70%);
+  background-repeat: no-repeat;
+}
+
+/* Signature Sidebar architectural navy surface */
+.wp-sidebar-surface {
+  background: linear-gradient(175deg, #162033 0%, #0d1526 100%);
+  position: relative;
+}
+
+.wp-sidebar-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 32px 32px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.25) 60%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.25) 60%, transparent 100%);
+}
+
+.wp-sidebar-surface::after {
+  content: "";
+  position: absolute;
+  top: -70px;
+  right: -70px;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: radial-gradient(rgba(242, 122, 46, 0.16), transparent 70%);
+  pointer-events: none;
+}
+
+.wp-sidebar-surface > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Editorial Hero Banner Surface for Dashboard Pages */
+.wp-dash-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  background: linear-gradient(155deg, #162033 0%, #0d1526 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 22px 50px -22px rgba(13, 21, 38, 0.55);
+  color: #ffffff;
+}
+
+.wp-dash-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    radial-gradient(circle at 1px 1px, rgba(242, 122, 46, 0.26) 1px, transparent 1.2px);
+  background-size: 40px 40px;
+  -webkit-mask-image: radial-gradient(ellipse 90% 85% at 75% 25%, #000 20%, transparent 92%);
+  mask-image: radial-gradient(ellipse 90% 85% at 75% 25%, #000 20%, transparent 92%);
+}
+
+.wp-dash-hero::after {
+  content: "";
+  position: absolute;
+  width: 300px;
+  height: 300px;
+  right: -90px;
+  top: -110px;
+  border-radius: 50%;
+  background: radial-gradient(rgba(242, 122, 46, 0.28), transparent 70%);
+  pointer-events: none;
+}
+
+.wp-dash-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Crisp Editorial Card Surface */
+.wp-dash-card {
+  background: #ffffff;
+  border: 1px solid rgba(29, 41, 63, 0.09);
+  border-radius: 20px;
+  box-shadow: 0 10px 30px -14px rgba(29, 41, 63, 0.08);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.wp-dash-card-hover:hover {
+  border-color: rgba(242, 122, 46, 0.35);
+  box-shadow: 0 16px 36px -14px rgba(29, 41, 63, 0.13);
+  transform: translateY(-2px);
+}

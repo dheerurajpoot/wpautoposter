@@ -31,9 +31,18 @@ ENV HOSTNAME="0.0.0.0"
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
-# Copy standalone build and static assets
+# Copy public assets (logos, favicon), standalone build, and static chunks
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+
+# If Next.js standalone nested server.js under frontend/, mirror public & static next to it
+RUN if [ -f frontend/server.js ]; then \
+      mkdir -p frontend/.next && \
+      cp -r ./public ./frontend/public && \
+      cp -r ./.next/static ./frontend/.next/static && \
+      chown -R nextjs:nodejs ./frontend; \
+    fi
 
 USER nextjs
 

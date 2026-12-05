@@ -23,27 +23,73 @@ adminRouter.use(requireAdmin);
 
 adminRouter.get(['/overview', '/dashboard-overview'], async (_req: Request, res: Response) => {
     try {
-        const [metrics, allUsers, recentRuns, pendingCrypto, activeAutomated] = await Promise.all([
+        const [metrics, allUsers, recentRuns, pendingCrypto, activeAutomated, allSites, supportData] = await Promise.all([
             tenantStore.getAdminMetrics().catch(() => ({})),
             tenantStore.getAllProfiles().catch(() => []),
             tenantStore.getGlobalPipelineRuns(20).catch(() => []),
             tenantStore.getPendingCryptoPayments().catch(() => []),
             tenantStore.getActiveAutomatedUserSettings().catch(() => []),
+            tenantStore.getAllSitesAdmin().catch(() => []),
+            tenantStore.getAllSupportTicketsAdmin().catch(() => ({
+                tickets: [],
+                stats: { total: 0, open: 0, inProgress: 0, answered: 0, resolved: 0, unreadByAdmin: 0 },
+            })),
         ]);
 
         const totalUsers = allUsers.length;
         const paidUsers = allUsers.filter((u) => u.subscription_tier && u.subscription_tier !== 'free');
         const suspendedUsers = allUsers.filter((u) => u.is_suspended);
+        const expiredUsers = allUsers.filter((u) => u.subscription_status === 'expired');
         const freeUsers = allUsers.filter((u) => !u.subscription_tier || u.subscription_tier === 'free');
+
+        const planBreakdown = {
+            free: freeUsers.length,
+            starter: allUsers.filter((u) => u.subscription_tier === 'starter').length,
+            pro: allUsers.filter((u) => u.subscription_tier === 'pro').length,
+            agency: allUsers.filter((u) => u.subscription_tier === 'agency').length,
+            custom: allUsers.filter((u) => u.subscription_tier === 'custom').length,
+            expired: expiredUsers.length,
+            suspended: suspendedUsers.length,
+        };
 
         // Recent users (newest first)
         const recentUsers = [...allUsers]
             .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
             .slice(0, 8);
 
+        // Connected sites & active connection/publishing errors
+        const connectedSites = allSites.filter((s: any) => Boolean(s.wp_base_url && String(s.wp_base_url).trim()));
+        const erroredSites = connectedSites
+            .filter((s: any) => Boolean(s.has_active_error) || !s.is_wp_configured)
+            .slice(0, 5)
+            .map((s: any) => ({
+                id: s.id,
+                name: s.name,
+                wp_base_url: s.wp_base_url,
+                user_full_name: s.user_full_name,
+                user_email: s.user_email,
+                user_tier: s.user_tier,
+                is_wp_configured: Boolean(s.is_wp_configured),
+                has_active_error: Boolean(s.has_active_error),
+                latest_error: s.latest_error || (!s.is_wp_configured ? 'Missing WordPress credentials' : null),
+                latest_error_at: s.latest_error_at || null,
+            }));
+
+        const siteStats = {
+            connectedSites: connectedSites.length,
+            healthySites: connectedSites.filter((s: any) => s.is_wp_configured && !s.has_active_error).length,
+            erroredSites: connectedSites.filter((s: any) => Boolean(s.has_active_error) || !s.is_wp_configured).length,
+            cronActiveSites: connectedSites.filter((s: any) => Boolean(s.is_automation_enabled)).length,
+            plannedKeywords: connectedSites.reduce((sum: number, s: any) => sum + (Number(s.planned_keywords) || 0), 0),
+            failedKeywords: connectedSites.reduce((sum: number, s: any) => sum + (Number(s.failed_keywords) || 0), 0),
+        };
+
         // Run health stats
-        const successfulRuns = recentRuns.filter((r) => r.status === 'success').length;
+        const successfulRuns = recentRuns.filter((r) => r.status === 'success' || r.status === 'published' || r.status === 'drafted').length;
         const globalSuccessRate = recentRuns.length > 0 ? Math.round((successfulRuns / recentRuns.length) * 100) : 100;
+
+        const mem = process.memoryUsage();
+        const memoryUsageMB = Math.round(mem.rss / (1024 * 1024));
 
         res.json({
             metrics: {
@@ -56,6 +102,11 @@ adminRouter.get(['/overview', '/dashboard-overview'], async (_req: Request, res:
                 pendingCryptoCount: pendingCrypto.length,
                 globalSuccessRate,
             },
+            planBreakdown,
+            siteStats,
+            supportStats: supportData.stats,
+            erroredSites,
+            recentTickets: (supportData.tickets || []).slice(0, 5),
             recentUsers,
             recentRuns,
             pendingCrypto: pendingCrypto.slice(0, 5),
@@ -64,6 +115,7 @@ adminRouter.get(['/overview', '/dashboard-overview'], async (_req: Request, res:
                 schedulerStatus: 'Active (24/7 Automated Multi-Tenant Loop)',
                 nodeVersion: process.version,
                 uptimeSeconds: Math.floor(process.uptime()),
+                memoryUsageMB,
             },
         });
     } catch (err: any) {

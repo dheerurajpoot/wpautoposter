@@ -8,7 +8,36 @@ import { useProject } from "@/context/project-context";
 import { AuthScreen } from "@/components/auth/AuthScreen";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { QuotaAlertBanner } from "@/components/dashboard/QuotaAlertBanner";
-import { Sparkles, Zap, Menu, X } from "lucide-react";
+import { Menu, X, Globe, Plus, LifeBuoy } from "lucide-react";
+import "@/styles/dashboard-theme.css";
+
+function getPageMeta(pathname: string | null): { title: string; section: string } {
+  if (!pathname || pathname === "/") return { title: "Publishing Overview", section: "Workspace" };
+  if (pathname.startsWith("/keywords")) return { title: "Keywords Manager", section: "Publishing Studio" };
+  if (pathname.startsWith("/prompts")) return { title: "Prompt Studio", section: "Publishing Studio" };
+  if (pathname.startsWith("/settings")) return { title: "Connect & Settings", section: "Publishing Studio" };
+  if (pathname.startsWith("/billing")) return { title: "Subscription & Billing", section: "Account" };
+  if (pathname.startsWith("/support")) return { title: "Support Center", section: "Account" };
+  if (pathname.startsWith("/profile")) return { title: "Account Profile & Sites", section: "Account" };
+  if (pathname === "/admin") return { title: "Platform Command Center", section: "Admin Center" };
+  if (pathname.startsWith("/admin/keywords")) return { title: "All Keywords & Schedules", section: "Admin Center" };
+  if (pathname.startsWith("/admin/users")) return { title: "Users, Sites & Diagnostics", section: "Admin Center" };
+  if (pathname.startsWith("/admin/subscriptions") || pathname.startsWith("/admin/crypto")) {
+    return { title: "Subscriptions & Transactions", section: "Admin Center" };
+  }
+  if (pathname.startsWith("/admin/support")) return { title: "Admin Support Desk", section: "Admin Center" };
+  return { title: "WPAutoPoster", section: "Dashboard" };
+}
+
+function getCleanDomain(url?: string | null): string {
+  if (!url || !url.trim()) return "No site connected";
+  try {
+    const parsed = new URL(url.startsWith("http") ? url : `https://${url}`);
+    return parsed.hostname.replace(/^www\./, "");
+  } catch {
+    return url.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  }
+}
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -16,12 +45,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Automatically close mobile drawer whenever the pathname changes
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
 
-  // Public marketing and informational routes that render standalone without sidebar
   const publicRoutes = ["/about", "/contact", "/terms", "/privacy", "/faq", "/login"];
   const isPublicRoute = publicRoutes.includes(pathname || "");
   const isHomePage = pathname === "/" || pathname === "";
@@ -31,51 +58,58 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen flex items-center justify-center" style={{ background: "#fdf8f0" }}>
         <div className="flex flex-col items-center space-y-3">
           <img src="/favicon.png" alt="WPAutoPoster" className="w-12 h-12 rounded-2xl animate-pulse" />
-          <p className="text-sm font-semibold" style={{ color: "#1d293f" }}>Loading WPAutoPoster...</p>
+          <p className="text-sm font-semibold" style={{ color: "#1d293f" }}>
+            Loading WPAutoPoster...
+          </p>
         </div>
       </div>
     );
   }
 
-  // If user visits public informational pages, let them view without forcing authentication
   if (isPublicRoute) {
     return <>{children}</>;
   }
 
-  // If user visits home page and is not logged in, render the LandingPage directly
   if (isHomePage && !user) {
     return <>{children}</>;
   }
 
-  // For protected routes, require login
   if (!user) {
     return <AuthScreen />;
   }
 
-  // Authenticated user in dashboard view: fixed sidebar with independently scrollable content pane
+  const pageMeta = getPageMeta(pathname);
+  const isAdminRoute = pathname?.startsWith("/admin");
+  const isSiteConnected = Boolean(activeProject?.wp_base_url && activeProject?.wp_api_user);
+
   return (
-    <div className="h-screen max-h-screen overflow-hidden flex flex-col md:flex-row bg-slate-50">
-      {/* Mobile Top Header (only visible on mobile screens) */}
-      <header className="md:hidden h-14 bg-slate-900 border-b border-slate-800 flex items-center justify-between px-4 shrink-0 z-30">
-        <Link href="/" className="flex items-center space-x-2.5">
-          <div className="p-1.5 bg-indigo-600 text-white rounded-lg shadow-sm">
-            <Zap className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="font-bold text-white text-sm leading-tight">WP Autopilot</div>
-            <div className="text-[10px] text-slate-400">SaaS Automation</div>
-          </div>
+    <div className="wp-dashboard-shell h-screen max-h-screen overflow-hidden flex flex-col md:flex-row">
+      {/* Mobile Top Header */}
+      <header
+        className="md:hidden h-14 border-b border-white/10 flex items-center justify-between px-3.5 shrink-0 z-30"
+        style={{ background: "#162033" }}
+      >
+        <Link
+          href="/"
+          className="inline-flex items-center px-2 py-1 rounded-lg bg-[#fdf8f0] border border-white/70 shadow-sm"
+        >
+          <img src="/mainlogo.png" alt="WPAutoPoster" className="h-[20px] w-auto object-contain block" />
         </Link>
+
         <div className="flex items-center space-x-2">
           {activeProject && (
-            <div className="flex items-center space-x-1.5 px-2 py-1 rounded-md bg-slate-800 text-[11px] text-slate-300 border border-slate-700 max-w-[140px] truncate">
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${activeProject.wp_base_url ? "bg-emerald-400" : "bg-slate-500"}`} />
-              <span className="truncate">{activeProject.name}</span>
+            <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[11px] text-[#d8e1ee] border border-white/15 max-w-[140px] truncate">
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  isSiteConnected ? "bg-[#22c55e]" : "bg-[#f27a2e]"
+                }`}
+              />
+              <span className="truncate font-medium">{activeProject.name}</span>
             </div>
           )}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition"
+            className="p-2 text-[#d8e1ee] hover:text-white hover:bg-white/10 rounded-lg transition"
             aria-label="Toggle navigation menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -87,21 +121,84 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       {mobileMenuOpen && (
         <div
           onClick={() => setMobileMenuOpen(false)}
-          className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-40 md:hidden animate-in fade-in duration-200"
+          className="fixed inset-0 bg-[#0d1526]/70 backdrop-blur-xs z-40 md:hidden animate-in fade-in duration-200"
         />
       )}
 
-      {/* Persistent Docked Sidebar (Desktop) / Slide Drawer (Mobile) */}
-      <Sidebar
-        isOpen={mobileMenuOpen}
-        onClose={() => setMobileMenuOpen(false)}
-      />
+      {/* Persistent Docked Sidebar */}
+      <Sidebar isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
 
-      {/* Main Content Area - ONLY this scrolls, sidebar remains fixed */}
-      <main className="flex-1 h-full min-w-0 overflow-y-auto p-4 sm:p-6 md:p-8">
-        <QuotaAlertBanner />
-        {children}
-      </main>
+      {/* Main Content Area */}
+      <div className="flex-1 h-full min-w-0 flex flex-col wp-dashboard-main overflow-hidden">
+        {/* Sleek Contextual Desktop Top Bar */}
+        <div
+          className="hidden md:flex items-center justify-between px-6 lg:px-8 h-14 shrink-0 z-20"
+          style={{
+            background: "rgba(253, 248, 240, 0.85)",
+            backdropFilter: "blur(12px)",
+            borderBottom: "1px solid rgba(29, 41, 63, 0.08)",
+          }}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className="text-[10.5px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full font-mono"
+              style={
+                isAdminRoute
+                  ? { background: "#fdece0", color: "#c6510c" }
+                  : { background: "#ffffff", color: "#5a6578", border: "1px solid rgba(29,41,63,0.1)" }
+              }
+            >
+              {pageMeta.section}
+            </span>
+            <span className="text-sm font-extrabold text-[#1d293f] truncate">{pageMeta.title}</span>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            {activeProject && !isAdminRoute && (
+              <Link
+                href="/settings"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-[#1d293f]/10 hover:border-[#f27a2e]/40 text-xs transition shadow-2xs"
+                title="Manage active WordPress site"
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    isSiteConnected ? "bg-[#16a34a]" : "bg-[#f27a2e]"
+                  }`}
+                />
+                <Globe className="w-3.5 h-3.5 text-[#5a6578]" />
+                <span className="font-semibold text-[#1d293f] max-w-[160px] truncate">
+                  {getCleanDomain(activeProject.wp_base_url)}
+                </span>
+              </Link>
+            )}
+
+            {!isAdminRoute && (
+              <>
+                <Link
+                  href="/keywords"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-white bg-[#2563eb] hover:bg-[#1d4ed8] transition shadow-xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Keywords</span>
+                </Link>
+                <Link
+                  href="/support"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[#1d293f] bg-white hover:bg-[#fdece0]/60 border border-[#1d293f]/10 hover:border-[#f27a2e]/40 transition"
+                >
+                  <LifeBuoy className="w-3.5 h-3.5 text-[#f27a2e]" />
+                  <span>Help</span>
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Independently Scrollable Workspace Content */}
+        <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 lg:p-8">
+          <QuotaAlertBanner />
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

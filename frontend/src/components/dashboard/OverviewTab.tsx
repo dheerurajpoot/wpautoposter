@@ -6,12 +6,9 @@ import { useAuth } from "@/context/auth-context";
 import { useProject } from "@/context/project-context";
 import { apiFetch, PipelineRunRecord } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   Play,
-  CheckCircle,
   CheckCircle2,
   Zap,
   Layers,
@@ -21,21 +18,19 @@ import {
   AlertCircle,
   Clock,
   ArrowRight,
-  TrendingUp,
   Cpu,
   Sparkles,
   ShieldCheck,
-  Search,
-  BookOpen,
-  Calendar,
   FileText,
   PlusCircle,
   Sliders,
-  Settings2,
-  Check,
   Send,
-  Eye,
-  SlidersHorizontal,
+  Search,
+  BookOpen,
+  PenTool,
+  Image as ImageIcon,
+  Rocket,
+  Check,
 } from "lucide-react";
 
 interface OverviewStats {
@@ -82,9 +77,18 @@ interface OverviewStats {
   };
 }
 
+const AI_AGENTS = [
+  { num: "01", name: "Orion", role: "SERP & Intent", icon: Search },
+  { num: "02", name: "Veritas", role: "Fact Grounding", icon: BookOpen },
+  { num: "03", name: "Minerva", role: "Long-Form Draft", icon: PenTool },
+  { num: "04", name: "DaVinci", role: "WebP Hero Art", icon: ImageIcon },
+  { num: "05", name: "Aegis", role: "8 QA Gates", icon: ShieldCheck },
+  { num: "06", name: "Hermes", role: "WP REST Push", icon: Rocket },
+];
+
 export function OverviewTab() {
   const { showToast } = useToast();
-  const { refreshUser } = useAuth();
+  const { user, refreshUser } = useAuth();
   const { activeProject } = useProject();
   const [stats, setStats] = useState<OverviewStats | null>(null);
   const [runs, setRuns] = useState<PipelineRunRecord[]>([]);
@@ -114,7 +118,7 @@ export function OverviewTab() {
 
   const handleRunNow = async () => {
     setRunning(true);
-    showToast("Triggering article generation pipeline...", "info");
+    showToast("Triggering 6-stage article publishing pipeline...", "info");
     try {
       const res = await apiFetch("/api/dashboard/run-now", { method: "POST" });
       if (res.ok) {
@@ -161,12 +165,11 @@ export function OverviewTab() {
     }
   };
 
-  // Quota calculation
   const monthlyQuota = stats?.monthlyQuota ?? (stats?.tierName === "free" ? 3 : 30);
   const usedQuota = stats?.usedQuota || 0;
+  const remainingQuota = stats?.remainingQuota ?? Math.max(0, monthlyQuota - usedQuota);
   const quotaPercent = Math.min(100, Math.round((usedQuota / Math.max(1, monthlyQuota)) * 100));
 
-  // Filtered runs for audit log table
   const filteredRuns = useMemo(() => {
     if (runFilter === "all") return runs;
     if (runFilter === "published") return runs.filter((r) => r.status === "published" || r.status === "success");
@@ -185,589 +188,666 @@ export function OverviewTab() {
     }
   };
 
-  return (
-    <div className="space-y-6 w-full pb-12">
-      {/* ── TOP HERO COMMAND BANNER ─────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 shadow-xl text-white p-6 sm:p-8">
-        <div className="absolute top-0 right-0 -mt-12 -mr-12 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-10 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+  // Setup checklist milestones (only shown while setup is incomplete)
+  const stepWpDone = Boolean(stats?.wpStatus?.isConnected);
+  const stepKwDone = (stats?.totalKeywords ?? 0) > 0;
+  const stepAutoDone = Boolean(stats?.automationStatus?.enabled);
+  const showSetupLaunchpad = !loading && stats && (!stepWpDone || !stepKwDone || !stepAutoDone);
+  const completedSteps = [stepWpDone, stepKwDone, stepAutoDone].filter(Boolean).length;
 
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+  const firstName = user?.full_name?.trim().split(/\s+/)[0] || "";
+  const aiModelLabel =
+    stats?.automationStatus?.aiProvider?.toLowerCase() === "openai"
+      ? "OpenAI Engine"
+      : "Gemini 2.5 Engine";
+
+  return (
+    <div className="max-w-7xl mx-auto space-y-6 w-full pb-12">
+      {/* ── SMART LAUNCHPAD CHECKLIST (AUTO-HIDES WHEN ALL 3 DONE) ───────── */}
+      {showSetupLaunchpad && (
+        <div
+          className="rounded-[20px] p-4 sm:p-5 shadow-xs"
+          style={{
+            background: "linear-gradient(135deg, #fff6ef 0%, #ffffff 65%)",
+            border: "1px solid rgba(242, 122, 46, 0.3)",
+          }}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3.5">
+            <div className="flex items-center gap-2.5">
+              <span
+                className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold uppercase tracking-wider font-mono"
+                style={{ background: "#fdece0", color: "#c6510c" }}
+              >
+                Quick Launch · {completedSteps}/3 Ready
+              </span>
+              <span className="text-sm font-extrabold text-[#1d293f]">
+                Finish setting up {activeProject?.name || "your workspace"}
+              </span>
+            </div>
+            <span className="text-xs text-[#5a6578]">Takes under 2 minutes · Zero WP plugin needed</span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {[
+              {
+                num: "01",
+                done: stepWpDone,
+                title: "Connect WordPress Site",
+                desc: stepWpDone ? cleanSiteDomain(stats?.wpStatus?.url) : "Add site URL & App Password",
+                href: "/settings",
+              },
+              {
+                num: "02",
+                done: stepKwDone,
+                title: "Add Target Keywords",
+                desc: stepKwDone ? `${stats?.totalKeywords} keywords queued` : "Add topics or upload CSV",
+                href: "/keywords",
+              },
+              {
+                num: "03",
+                done: stepAutoDone,
+                title: "Enable Autopilot Drip",
+                desc: stepAutoDone ? `${stats?.automationStatus?.dailyLimit}/day scheduled` : "Turn on automated daily posting",
+                href: "/settings",
+              },
+            ].map((step) => (
+              <Link
+                key={step.num}
+                href={step.href}
+                className="flex items-center justify-between gap-3 p-3 rounded-xl transition group"
+                style={{
+                  background: step.done ? "#eaf9ef" : "#ffffff",
+                  border: step.done ? "1px solid #bbf7d0" : "1px solid rgba(29, 41, 63, 0.1)",
+                }}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold font-mono shrink-0"
+                    style={
+                      step.done
+                        ? { background: "#16a34a", color: "#ffffff" }
+                        : { background: "#fdece0", color: "#c6510c" }
+                    }
+                  >
+                    {step.done ? <Check className="w-3.5 h-3.5" /> : step.num}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#1d293f] truncate">{step.title}</div>
+                    <div className="text-[11px] text-[#5a6578] truncate">{step.desc}</div>
+                  </div>
+                </div>
+                {!step.done && (
+                  <ArrowRight className="w-3.5 h-3.5 text-[#c6510c] group-hover:translate-x-0.5 transition shrink-0" />
+                )}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── EDITORIAL COMMAND HERO BANNER ────────────────────────────────── */}
+      <div className="wp-dash-hero p-6 sm:p-7">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-3xl">
-            {/* Project & Engine Badges */}
+            {/* Live Workspace Status Chips */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-600 text-white shadow-xs">
+              <span
+                className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold font-mono uppercase tracking-wide"
+                style={{
+                  background: "rgba(242, 122, 46, 0.18)",
+                  border: "1px solid rgba(242, 122, 46, 0.42)",
+                  color: "#ffba8c",
+                }}
+              >
                 <Globe className="w-3.5 h-3.5 mr-1.5" />
-                Project: {activeProject?.name || stats?.projectName || "Default Project"}
+                {activeProject?.name || stats?.projectName || "Primary Workspace"}
               </span>
 
               {stats?.wpStatus?.isConnected ? (
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5 animate-pulse" />
-                  WordPress: {cleanSiteDomain(stats.wpStatus.url)}
+                <span
+                  className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold"
+                  style={{
+                    background: "rgba(22, 163, 74, 0.18)",
+                    border: "1px solid rgba(110, 231, 183, 0.32)",
+                    color: "#6ee7b7",
+                  }}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e] mr-1.5 animate-pulse" />
+                  {cleanSiteDomain(stats.wpStatus.url)}
                 </span>
               ) : (
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  <AlertCircle className="w-3.5 h-3.5 mr-1 text-amber-400" />
-                  WordPress Setup Required
-                </span>
+                <Link
+                  href="/settings"
+                  className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/35 hover:bg-amber-500/30 transition"
+                >
+                  <AlertCircle className="w-3.5 h-3.5 mr-1 text-amber-300" />
+                  Connect WordPress
+                </Link>
               )}
 
               {stats?.automationStatus?.enabled ? (
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  <Zap className="w-3.5 h-3.5 mr-1 text-emerald-400" />
-                  Autopilot: {stats.automationStatus.dailyLimit} Posts/Day
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-white/10 text-[#d1fae5] border border-white/15">
+                  <Zap className="w-3.5 h-3.5 mr-1 text-[#fbbf24]" />
+                  Autopilot · {stats.automationStatus.dailyLimit}/day
                 </span>
               ) : (
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">
-                  <Clock className="w-3.5 h-3.5 mr-1 text-slate-400" />
-                  Autopilot: Paused
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-white/[0.06] text-[#bac7db] border border-white/10">
+                  <Clock className="w-3.5 h-3.5 mr-1 text-[#8b9bb0]" />
+                  Autopilot Paused
                 </span>
               )}
 
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700">
-                <Sparkles className="w-3.5 h-3.5 mr-1 text-indigo-400" />
-                Google Gemini 2.5 Active
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-white/[0.06] text-[#93c5fd] border border-white/10">
+                <Sparkles className="w-3.5 h-3.5 mr-1 text-[#93c5fd]" />
+                {aiModelLabel}
               </span>
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Automated Publishing Command Center
+              {firstName ? (
+                <>
+                  Welcome back, <span className="text-[#f27a2e]">{firstName}</span>
+                </>
+              ) : (
+                <>
+                  Autonomous Publishing <span className="text-[#f27a2e]">Command Center</span>
+                </>
+              )}
             </h1>
-            <p className="text-slate-300 text-xs sm:text-sm leading-relaxed max-w-2xl">
-              Your autonomous SEO pipeline handles keyword execution, in-depth web research, editorial drafting,
-              and live WordPress publishing on schedule.
+            <p className="text-[#c5d1e3] text-xs sm:text-sm leading-relaxed max-w-2xl">
+              Track live RankMath 85+ publishing output, monitor your drip schedule, and launch your next researched WordPress article with one click.
             </p>
 
-            {/* Next scheduled run preview */}
+            {/* Next Scheduled Run Pill */}
             {stats?.automationStatus?.enabled && stats?.automationStatus?.nextRunTime && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-indigo-200 font-medium pt-1">
-                <div className="flex items-center space-x-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#d8e1ee] font-medium pt-0.5">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#22c55e] animate-pulse" />
                   <span>Next scheduled release:</span>
-                </div>
-                <span className="bg-indigo-900/80 px-2.5 py-0.5 rounded-md border border-indigo-700 text-white font-mono font-semibold">
+                </span>
+                <span
+                  className="px-2.5 py-0.5 rounded-lg text-white font-mono font-semibold text-[11.5px]"
+                  style={{
+                    background: "rgba(255, 255, 255, 0.09)",
+                    border: "1px solid rgba(255, 255, 255, 0.16)",
+                  }}
+                >
                   {new Date(stats.automationStatus.nextRunTime).toLocaleString([], {
                     dateStyle: "medium",
                     timeStyle: "short",
                   })}
                 </span>
-                <span className="text-slate-400">({stats.automationStatus.timezone})</span>
+                <span className="text-[#93a6c0] text-[11px]">({stats.automationStatus.timezone})</span>
               </div>
             )}
           </div>
 
-          {/* Quick Action Buttons */}
+          {/* Right Action Controls */}
           <div className="flex flex-wrap lg:flex-col sm:flex-row gap-2.5 shrink-0">
-            <Button
+            <button
+              type="button"
               onClick={handleRunNow}
               disabled={running || !stats?.wpStatus?.isConnected}
-              className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold shadow-lg shadow-indigo-600/30 px-5 py-2.5 rounded-xl flex items-center justify-center space-x-2 transition"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold text-white transition-all hover:-translate-y-0.5 disabled:opacity-55 disabled:hover:translate-y-0"
+              style={{
+                background: "#2563eb",
+                boxShadow: "0 10px 24px -10px rgba(37, 99, 235, 0.8)",
+              }}
             >
               {running ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin text-white" />
+                  <RefreshCw className="w-4 h-4 animate-spin" />
                   <span>Generating &amp; Publishing...</span>
                 </>
               ) : (
                 <>
-                  <Play className="w-4 h-4 fill-current text-white" />
+                  <Play className="w-4 h-4 fill-current" />
                   <span>Generate &amp; Post Next</span>
                 </>
               )}
-            </Button>
+            </button>
 
-            <Link href="/keywords">
-              <Button
-                variant="outline"
-                className="w-full bg-slate-800/80 hover:bg-slate-700 border-slate-700 text-slate-200 font-medium px-4 py-2.5 rounded-xl flex items-center justify-center space-x-2 text-xs"
+            <div className="flex items-center gap-2">
+              <Link
+                href="/keywords"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-[#e6ecf5] bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 transition whitespace-nowrap"
               >
-                <PlusCircle className="w-4 h-4 text-indigo-400" />
-                <span>Add / Manage Keywords</span>
-              </Button>
-            </Link>
-
-            <Link href="/settings">
-              <Button
-                variant="outline"
-                className="w-full bg-slate-800/80 hover:bg-slate-700 border-slate-700 text-slate-200 font-medium px-4 py-2.5 rounded-xl flex items-center justify-center space-x-2 text-xs"
+                <PlusCircle className="w-3.5 h-3.5 text-[#ffba8c]" />
+                <span>Keywords</span>
+              </Link>
+              <Link
+                href="/settings"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-[#e6ecf5] bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 transition whitespace-nowrap"
               >
-                <Sliders className="w-4 h-4 text-slate-400" />
-                <span>Autopilot Settings</span>
-              </Button>
-            </Link>
+                <Sliders className="w-3.5 h-3.5 text-[#93c5fd]" />
+                <span>Settings</span>
+              </Link>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* ── HIGH-DENSITY KPI CARDS ─────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-        {/* Card 1: Published Articles */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Live Articles</span>
-            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
+      {/* ── STREAMLINED 4-CARD HIGH-SIGNAL KPI GRID ──────────────────────── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* KPI 1: Published & Drafts */}
+        <div className="wp-dash-card wp-dash-card-hover p-5">
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono">
+              Published Live
+            </span>
+            <div className="p-2 rounded-xl" style={{ background: "#eaf9ef", color: "#15803d" }}>
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">{stats?.publishedCount ?? 0}</div>
-          <div className="flex items-center space-x-1.5 text-xs text-emerald-600 font-medium mt-1">
-            <TrendingUp className="w-3.5 h-3.5" />
-            <span>Active on WordPress</span>
+          <div className="flex items-baseline gap-2.5">
+            <span className="text-3xl font-extrabold text-[#1d293f]">{stats?.publishedCount ?? 0}</span>
+            <span
+              className="text-[11px] font-bold px-2 py-0.5 rounded-full"
+              style={{ background: "#fdece0", color: "#c6510c" }}
+            >
+              {stats?.draftedCount ?? 0} WP drafts
+            </span>
           </div>
+          <p className="text-xs text-[#5a6578] mt-2 font-medium">
+            Synced directly to WordPress REST API
+          </p>
         </div>
 
-        {/* Card 2: Drafts in Review */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Drafts in WP</span>
-            <div className="p-2 bg-amber-50 text-amber-600 rounded-lg">
-              <FileText className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-bold text-slate-900">{stats?.draftedCount ?? 0}</div>
-          <div className="text-xs text-amber-700 font-medium mt-1">Ready for manual review</div>
-        </div>
-
-        {/* Card 3: Planned Queue Backlog */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Queue Backlog</span>
-            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
+        {/* KPI 2: Planned Queue */}
+        <div className="wp-dash-card wp-dash-card-hover p-5">
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono">
+              Queue Backlog
+            </span>
+            <div className="p-2 rounded-xl" style={{ background: "#eef4ff", color: "#2563eb" }}>
               <Layers className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">{stats?.queueCount ?? 0}</div>
-          <div className="text-xs text-slate-500 font-medium mt-1">Awaiting publication</div>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-3xl font-extrabold text-[#1d293f]">{stats?.queueCount ?? 0}</span>
+            <Link
+              href="/keywords"
+              className="text-xs font-bold text-[#2563eb] hover:underline inline-flex items-center gap-0.5"
+            >
+              <span>Manage</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+          <p className="text-xs text-[#5a6578] mt-2 font-medium">
+            Planned keywords ready for autopilot
+          </p>
         </div>
 
-        {/* Card 4: Monthly Quota */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Monthly Quota</span>
-            <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
+        {/* KPI 3: Monthly Quota */}
+        <div className="wp-dash-card wp-dash-card-hover p-5">
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono">
+              Monthly Credits
+            </span>
+            <div className="p-2 rounded-xl" style={{ background: "#fdece0", color: "#c6510c" }}>
               <Zap className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">
-            {stats?.remainingQuota ?? 0}
-            <span className="text-xs font-normal text-slate-400 ml-1">
-              / {stats?.monthlyQuota ?? (stats?.tierName === "free" ? 3 : 30)}
-            </span>
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-3xl font-extrabold text-[#1d293f]">{remainingQuota}</span>
+            <span className="text-xs font-semibold text-[#5a6578]">/ {monthlyQuota} left</span>
           </div>
-          <div className="w-full bg-slate-100 rounded-full h-1.5 mt-2 overflow-hidden">
+          <div className="w-full h-1.5 rounded-full overflow-hidden mt-2.5 bg-[#f8f3eb]">
             <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                quotaPercent > 90 ? "bg-red-500" : quotaPercent > 70 ? "bg-amber-500" : "bg-indigo-600"
-              }`}
-              style={{ width: `${quotaPercent}%` }}
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${quotaPercent}%`,
+                background:
+                  quotaPercent >= 95
+                    ? "#dc2626"
+                    : quotaPercent >= 75
+                    ? "#f59e0b"
+                    : "linear-gradient(90deg, #fbbf24, #f27a2e)",
+              }}
             />
           </div>
-          <div className="text-[11px] text-slate-400 mt-1 capitalize font-medium">
-            {stats?.tierName || "free"} plan ({usedQuota} used)
+          <div className="text-[11px] text-[#5a6578] mt-1.5 font-medium flex items-center justify-between">
+            <span className="capitalize">{stats?.tierName || "free"} plan</span>
+            <span className="font-mono font-semibold text-[#1d293f]">{usedQuota} used</span>
           </div>
         </div>
 
-        {/* Card 5: Pipeline Reliability */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Success Rate</span>
-            <div className="p-2 bg-purple-50 text-purple-600 rounded-lg">
+        {/* KPI 4: Pipeline Reliability & Target Site */}
+        <div className="wp-dash-card wp-dash-card-hover p-5">
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono">
+              Engine Reliability
+            </span>
+            <div className="p-2 rounded-xl" style={{ background: "#162033", color: "#6ee7b7" }}>
               <ShieldCheck className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">{stats?.successRate ?? 100}%</div>
-          <div className="text-xs text-emerald-600 font-medium mt-1">Editorial QA verified</div>
-        </div>
-
-        {/* Card 6: WordPress Target Site */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Target Site</span>
-            <div className="p-2 bg-slate-100 text-slate-600 rounded-lg">
-              <Globe className="w-4 h-4" />
-            </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-3xl font-extrabold text-[#1d293f]">{stats?.successRate ?? 100}%</span>
+            {stats?.avgDurationSeconds ? (
+              <span className="text-[11px] font-mono font-semibold text-[#5a6578]">
+                ~{stats.avgDurationSeconds}s avg
+              </span>
+            ) : null}
           </div>
-          <div className="text-sm font-bold text-slate-900 truncate" title={stats?.wpStatus?.url}>
-            {cleanSiteDomain(stats?.wpStatus?.url)}
-          </div>
-          <div className="mt-1">
+          <div className="mt-2 flex items-center gap-1.5 text-xs truncate">
             {stats?.wpStatus?.isConnected ? (
-              <span className="inline-flex items-center text-[11px] font-semibold text-emerald-600">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1" />
-                Live &amp; Verified
+              <span className="inline-flex items-center gap-1.5 text-[#15803d] font-semibold truncate">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a] shrink-0" />
+                <span className="truncate">{cleanSiteDomain(stats.wpStatus.url)}</span>
               </span>
             ) : (
-              <Link href="/settings" className="inline-flex items-center text-[11px] font-semibold text-amber-600 hover:underline">
-                <AlertCircle className="w-3 h-3 mr-1" />
-                Connect in Settings
+              <Link href="/settings" className="text-[#c6510c] font-bold hover:underline">
+                Connect target site →
               </Link>
             )}
           </div>
         </div>
       </div>
 
-      {/* ── TWO-COLUMN CORE WORKSPACE: HEALTH & QUEUE ─────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left Column: Autopilot Engine & System Health (Replaced Search Funnel) */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 space-y-5">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div className="flex items-center space-x-2.5">
-              <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+      {/* ── TWO-COLUMN CORE WORKSPACE: ENGINE TELEMETRY & UPCOMING QUEUE ─── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Left Column (7 cols): Autopilot Status + 6-Agent Fleet */}
+        <div className="lg:col-span-7 wp-dash-card p-6 space-y-5">
+          <div className="flex items-center justify-between pb-3.5 border-b border-[#1d293f]/[0.08]">
+            <div className="flex items-center space-x-3">
+              <div className="p-2.5 rounded-xl" style={{ background: "#fdece0", color: "#c6510c" }}>
                 <Cpu className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  Autopilot Engine &amp; Publishing Status
+                <h2 className="text-base font-extrabold text-[#1d293f]">
+                  Autopilot Engine &amp; 6-Agent Fleet
                 </h2>
-                <p className="text-xs text-slate-500">Live operational status for this project</p>
+                <p className="text-xs text-[#5a6578]">Live publishing posture for this WordPress project</p>
               </div>
             </div>
 
             <Link
               href="/settings"
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center space-x-1"
+              className="text-xs font-bold text-[#2563eb] hover:text-[#1d4ed8] inline-flex items-center gap-1"
             >
               <span>Configure</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          {/* Engine Parameters Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {/* Automation State */}
-            <div className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/70 space-y-1">
-              <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+          {/* 2x2 Warm Telemetry Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="p-3.5 rounded-xl bg-[#fdf8f0] border border-[#1d293f]/[0.08] space-y-1.5">
+              <div className="text-[10.5px] font-bold text-[#5a6578] uppercase tracking-wider font-mono">
                 Autopilot State
               </div>
-              <div className="flex items-center space-x-2">
+              <div>
                 {stats?.automationStatus?.enabled ? (
-                  <span className="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 animate-pulse" />
-                    Active &amp; Scheduled
+                  <span
+                    className="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full"
+                    style={{ background: "#eaf9ef", color: "#15803d", border: "1px solid #bbf7d0" }}
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a] mr-1.5 animate-pulse" />
+                    Active · {stats.automationStatus.dailyLimit} posts/day
                   </span>
                 ) : (
-                  <span className="inline-flex items-center text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
+                  <span className="inline-flex items-center text-xs font-bold text-[#5a6578] bg-white border border-[#1d293f]/15 px-2.5 py-0.5 rounded-full">
                     Paused
                   </span>
                 )}
               </div>
-              <span className="text-[11px] text-slate-400 block pt-0.5">
-                {stats?.automationStatus?.enabled
-                  ? `${stats.automationStatus.dailyLimit} articles distributed / day`
-                  : "Turn ON in Settings tab"}
-              </span>
             </div>
 
-            {/* Publishing Mode */}
-            <div className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/70 space-y-1">
-              <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="p-3.5 rounded-xl bg-[#fdf8f0] border border-[#1d293f]/[0.08] space-y-1.5">
+              <div className="text-[10.5px] font-bold text-[#5a6578] uppercase tracking-wider font-mono">
                 Publishing Mode
               </div>
-              <div className="flex items-center space-x-2">
+              <div>
                 {stats?.automationStatus?.publishPosture === "auto_publish" ? (
-                  <span className="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                    <Send className="w-3 h-3 mr-1 text-emerald-600" />
+                  <span
+                    className="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full"
+                    style={{ background: "#eaf9ef", color: "#15803d", border: "1px solid #bbf7d0" }}
+                  >
+                    <Send className="w-3 h-3 mr-1" />
                     Auto-Publish Live
                   </span>
                 ) : (
-                  <span className="inline-flex items-center text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
-                    <FileText className="w-3 h-3 mr-1 text-indigo-600" />
-                    Create Drafts Only
+                  <span
+                    className="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full"
+                    style={{ background: "#eef4ff", color: "#2563eb", border: "1px solid rgba(37,99,235,0.25)" }}
+                  >
+                    <FileText className="w-3 h-3 mr-1" />
+                    Save as WP Draft
                   </span>
                 )}
               </div>
-              <span className="text-[11px] text-slate-400 block pt-0.5">
-                {stats?.automationStatus?.publishPosture === "auto_publish"
-                  ? "Articles go live immediately on schedule"
-                  : "Manual review required in WP"}
-              </span>
             </div>
 
-            {/* Timezone & Next Run */}
-            <div className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/70 space-y-1">
-              <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                Active Timezone
+            <div className="p-3.5 rounded-xl bg-[#fdf8f0] border border-[#1d293f]/[0.08] space-y-1">
+              <div className="text-[10.5px] font-bold text-[#5a6578] uppercase tracking-wider font-mono">
+                Schedule &amp; Timezone
               </div>
-              <div className="text-xs font-bold text-slate-900 truncate">
+              <div className="text-xs font-bold text-[#1d293f] truncate">
                 {stats?.automationStatus?.timezone || "Asia/Kolkata"}
               </div>
-              <span className="text-[11px] text-slate-400 block pt-0.5">
+              <div className="text-[11px] text-[#5a6578] font-mono">
                 {stats?.automationStatus?.nextRunTime
-                  ? `Next run: ${new Date(stats.automationStatus.nextRunTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                  : "No scheduled runs queued"}
-              </span>
+                  ? `Next: ${new Date(stats.automationStatus.nextRunTime).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}`
+                  : "Enable drip in Settings"}
+              </div>
             </div>
 
-            {/* Connected WordPress Site */}
-            <div className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/70 space-y-1">
-              <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                Target Website
+            <div className="p-3.5 rounded-xl bg-[#fdf8f0] border border-[#1d293f]/[0.08] space-y-1">
+              <div className="text-[10.5px] font-bold text-[#5a6578] uppercase tracking-wider font-mono">
+                Target WordPress Site
               </div>
-              <div className="text-xs font-bold text-slate-900 truncate">
+              <div className="text-xs font-bold text-[#1d293f] truncate">
                 {cleanSiteDomain(stats?.wpStatus?.url)}
               </div>
-              <div className="pt-0.5">
-                {stats?.wpStatus?.url ? (
-                  <a
-                    href={stats.wpStatus.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 hover:underline"
-                  >
-                    <span>Visit Site</span>
-                    <ExternalLink className="w-3 h-3 ml-1" />
-                  </a>
-                ) : (
-                  <span className="text-[11px] text-slate-400">Configure in Settings</span>
-                )}
-              </div>
+              {stats?.wpStatus?.url ? (
+                <a
+                  href={stats.wpStatus.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center text-[11px] font-bold text-[#2563eb] hover:underline"
+                >
+                  <span>Open Site</span>
+                  <ExternalLink className="w-3 h-3 ml-1" />
+                </a>
+              ) : (
+                <Link href="/settings" className="text-[11px] font-bold text-[#c6510c] hover:underline">
+                  Configure REST API →
+                </Link>
+              )}
             </div>
           </div>
 
-          {/* Quality Architecture Guarantees */}
-          <div className="p-3.5 rounded-xl bg-indigo-50/50 border border-indigo-100 text-xs space-y-2">
-            <span className="text-[11px] font-bold text-indigo-950 uppercase tracking-wider flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Editorial Production Standards</span>
-            </span>
-            <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600">
-              <div className="flex items-center space-x-1.5">
-                <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>3,500+ Words Long-Form Depth</span>
-              </div>
-              <div className="flex items-center space-x-1.5">
-                <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>Semantic HTML Tables &amp; FAQ Schema</span>
-              </div>
-              <div className="flex items-center space-x-1.5">
-                <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>Live Web Grounding &amp; Fact-Checking</span>
-              </div>
-              <div className="flex items-center space-x-1.5">
-                <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>Zero Robotic Phrases &amp; Natural Voice</span>
-              </div>
+          {/* Signature 6-Agent Fleet Strip */}
+          <div className="pt-1">
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#5a6578] font-mono">
+                Active Autonomous Pipeline Agents
+              </span>
+              <span
+                className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full font-mono"
+                style={{ background: "#eaf9ef", color: "#15803d" }}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a]" />
+                6 / 6 READY
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {AI_AGENTS.map((agent) => {
+                const Icon = agent.icon;
+                return (
+                  <div
+                    key={agent.num}
+                    className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-[#1d293f]/[0.09] hover:border-[#f27a2e]/40 transition"
+                  >
+                    <div
+                      className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                      style={{ background: "#fdf8f0", color: "#c6510c", border: "1px solid rgba(242,122,46,0.22)" }}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[#1d293f] leading-tight truncate">
+                        {agent.name}
+                      </div>
+                      <div className="text-[10px] text-[#5a6578] truncate">{agent.role}</div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
 
-        {/* Right Column: Upcoming In Publishing Queue */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div className="flex items-center space-x-2.5">
-              <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
-                <Layers className="w-5 h-5" />
+        {/* Right Column (5 cols): Next Up in Queue */}
+        <div className="lg:col-span-5 wp-dash-card p-6 flex flex-col justify-between space-y-4">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between pb-3.5 border-b border-[#1d293f]/[0.08]">
+              <div className="flex items-center space-x-3">
+                <div className="p-2.5 rounded-xl" style={{ background: "#eef4ff", color: "#2563eb" }}>
+                  <Layers className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-[#1d293f]">Next Up in Queue</h2>
+                  <p className="text-xs text-[#5a6578]">Scheduled keywords awaiting execution</p>
+                </div>
               </div>
-              <div>
-                <h2 className="text-base font-bold text-slate-900">Next in Publishing Queue</h2>
-                <p className="text-xs text-slate-500">Upcoming planned articles awaiting execution</p>
-              </div>
+
+              <Link
+                href="/keywords"
+                className="text-xs font-bold text-[#2563eb] hover:text-[#1d4ed8] inline-flex items-center gap-1"
+              >
+                <span>All ({stats?.queueCount ?? 0})</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
 
-            <Link
-              href="/keywords"
-              className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center space-x-1"
-            >
-              <span>Manage Queue ({stats?.queueCount ?? 0})</span>
+            <div className="space-y-2.5">
+              {stats?.upcomingPlanned && stats.upcomingPlanned.length > 0 ? (
+                stats.upcomingPlanned.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    className="p-3.5 rounded-xl bg-[#fdf8f0] hover:bg-[#faf2e4] border border-[#1d293f]/[0.08] transition flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center space-x-3 min-w-0">
+                      <span
+                        className="w-7 h-7 rounded-lg text-[11px] font-extrabold font-mono flex items-center justify-center shrink-0"
+                        style={{ background: "#fdece0", color: "#c6510c" }}
+                      >
+                        0{idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[#1d293f] truncate">{item.keyword}</div>
+                        <div className="text-[11px] text-[#5a6578] truncate flex items-center gap-1.5 mt-0.5">
+                          <span className="font-medium">{item.cluster || "General"}</span>
+                          <span>•</span>
+                          <span className="capitalize">{item.canonical_category || "Article"}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <span
+                      className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full shrink-0"
+                      style={{
+                        background: "#ffffff",
+                        color: "#1d293f",
+                        border: "1px solid rgba(29,41,63,0.12)",
+                      }}
+                    >
+                      P{item.priority || 1}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <div className="py-10 text-center space-y-3">
+                  <div
+                    className="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto"
+                    style={{ background: "#fdece0", color: "#c6510c" }}
+                  >
+                    <Layers className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-[#1d293f]">Your publishing queue is empty</p>
+                    <p className="text-xs text-[#5a6578] max-w-xs mx-auto">
+                      Add keywords or import a CSV so the 6-agent engine can publish articles automatically.
+                    </p>
+                  </div>
+                  <Link
+                    href="/keywords"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-white bg-[#2563eb] hover:bg-[#1d4ed8] transition shadow-sm"
+                  >
+                    <PlusCircle className="w-3.5 h-3.5" />
+                    <span>Add Keywords Now</span>
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-[#1d293f]/[0.08] flex items-center justify-between text-xs">
+            <span className="text-[#5a6578]">Customize tone &amp; prompts</span>
+            <Link href="/prompts" className="font-bold text-[#c6510c] hover:underline inline-flex items-center gap-1">
+              <span>Open Prompt Studio</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
-
-          <div className="space-y-2.5">
-            {stats?.upcomingPlanned && stats.upcomingPlanned.length > 0 ? (
-              stats.upcomingPlanned.map((item, idx) => (
-                <div
-                  key={item.id}
-                  className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/60 hover:bg-slate-50 transition flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center space-x-3 min-w-0">
-                    <span className="w-6 h-6 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold flex items-center justify-center shrink-0 border border-indigo-200/60">
-                      {idx + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 truncate">{item.keyword}</div>
-                      <div className="text-[11px] text-slate-400 truncate flex items-center space-x-2 mt-0.5">
-                        <span className="text-slate-600 font-medium">Cluster: {item.cluster || "General"}</span>
-                        <span>•</span>
-                        <span className="capitalize">{item.canonical_category || "General"}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="shrink-0 flex items-center space-x-2">
-                    <Badge variant="secondary" className="text-[10px] font-semibold bg-slate-200/80 text-slate-700">
-                      Priority {item.priority || 1}
-                    </Badge>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="py-10 text-center space-y-3">
-                <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-                  <Layers className="w-6 h-6" />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold text-slate-700">No planned keywords in queue</p>
-                  <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
-                    Add keywords or import a CSV so your autonomous engine can publish articles daily on schedule.
-                  </p>
-                </div>
-                <Link href="/keywords">
-                  <Button size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
-                    <PlusCircle className="w-3.5 h-3.5 mr-1.5" />
-                    Add Keywords Now
-                  </Button>
-                </Link>
-              </div>
-            )}
-          </div>
         </div>
       </div>
 
-      {/* ── VISUAL MULTI-STAGE PIPELINE TRACKER ─────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+      {/* ── RECENT ARTICLE PUBLISHING ACTIVITY TABLE ─────────────────────── */}
+      <div className="wp-dash-card overflow-hidden">
+        <div
+          className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          style={{
+            background: "linear-gradient(180deg, #fdf8f0 0%, #fffdf9 100%)",
+            borderBottom: "1px solid rgba(29, 41, 63, 0.08)",
+          }}
+        >
           <div>
-            <h2 className="text-base font-bold text-slate-900 flex items-center space-x-2">
-              <Sparkles className="w-4 h-4 text-indigo-600" />
-              <span>Multi-Stage Autonomous Article Pipeline</span>
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Each keyword is processed through 6 rigorous production gates to guarantee top-tier human editorial quality.
-            </p>
-          </div>
-          <span className="inline-flex items-center text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full self-start sm:self-auto">
-            <CheckCircle className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-            All 6 Production Gates Operational
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-          <div className="p-3.5 rounded-xl border border-indigo-100 bg-indigo-50/50 flex flex-col justify-between">
-            <div>
-              <div className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider">Stage 1</div>
-              <div className="text-xs font-bold text-slate-900 mt-1">SERP &amp; Intent</div>
-              <p className="text-[11px] text-slate-500 mt-1">Search intent, primary query mapping &amp; scope</p>
-            </div>
-            <div className="mt-3 flex items-center text-[10px] font-semibold text-emerald-600">
-              <CheckCircle className="w-3 h-3 mr-1" /> Active
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-xl border border-blue-100 bg-blue-50/50 flex flex-col justify-between">
-            <div>
-              <div className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">Stage 2</div>
-              <div className="text-xs font-bold text-slate-900 mt-1">Deep Research</div>
-              <p className="text-[11px] text-slate-500 mt-1">Live web grounding, statistics &amp; fresh facts</p>
-            </div>
-            <div className="mt-3 flex items-center text-[10px] font-semibold text-emerald-600">
-              <CheckCircle className="w-3 h-3 mr-1" /> Active
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-xl border border-purple-100 bg-purple-50/50 flex flex-col justify-between">
-            <div>
-              <div className="text-[10px] font-bold text-purple-600 uppercase tracking-wider">Stage 3</div>
-              <div className="text-xs font-bold text-slate-900 mt-1">3,500+ Word Writer</div>
-              <p className="text-[11px] text-slate-500 mt-1">Long-form editorial drafting with zero robotic fluff</p>
-            </div>
-            <div className="mt-3 flex items-center text-[10px] font-semibold text-emerald-600">
-              <CheckCircle className="w-3 h-3 mr-1" /> Active
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-xl border border-teal-100 bg-teal-50/50 flex flex-col justify-between">
-            <div>
-              <div className="text-[10px] font-bold text-teal-600 uppercase tracking-wider">Stage 3.5</div>
-              <div className="text-xs font-bold text-slate-900 mt-1">Semantic HTML</div>
-              <p className="text-[11px] text-slate-500 mt-1">Tables, callout boxes, FAQ accordions &amp; schemas</p>
-            </div>
-            <div className="mt-3 flex items-center text-[10px] font-semibold text-emerald-600">
-              <CheckCircle className="w-3 h-3 mr-1" /> Active
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-xl border border-amber-100 bg-amber-50/50 flex flex-col justify-between">
-            <div>
-              <div className="text-[10px] font-bold text-amber-600 uppercase tracking-wider">Stage 4 &amp; 5</div>
-              <div className="text-xs font-bold text-slate-900 mt-1">Fact Check &amp; QA</div>
-              <p className="text-[11px] text-slate-500 mt-1">Hallucination audit, tone of voice &amp; readability</p>
-            </div>
-            <div className="mt-3 flex items-center text-[10px] font-semibold text-emerald-600">
-              <CheckCircle className="w-3 h-3 mr-1" /> Active
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-xl border border-emerald-100 bg-emerald-50/50 flex flex-col justify-between">
-            <div>
-              <div className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Stage 6</div>
-              <div className="text-xs font-bold text-slate-900 mt-1">WordPress Post</div>
-              <p className="text-[11px] text-slate-500 mt-1">Category &amp; tag resolution, slug &amp; live push</p>
-            </div>
-            <div className="mt-3 flex items-center text-[10px] font-semibold text-emerald-600">
-              <CheckCircle className="w-3 h-3 mr-1" /> Active
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── RECENT EXECUTION LOGS TABLE ─────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="font-bold text-slate-900 text-base flex items-center space-x-2">
-              <FileText className="w-4 h-4 text-indigo-600" />
+            <h2 className="font-extrabold text-[#1d293f] text-base flex items-center space-x-2">
+              <FileText className="w-4 h-4 text-[#f27a2e]" />
               <span>Recent Article Publishing Activity</span>
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">Live execution audit trail of generated articles</p>
+            <p className="text-xs text-[#5a6578] mt-0.5">Live execution audit log for generated articles</p>
           </div>
 
-          {/* Filter Pills & Refresh */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
-              <button
-                type="button"
-                onClick={() => setRunFilter("all")}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  runFilter === "all" ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-500 hover:text-slate-700"
-                }`}
-              >
-                All ({runs.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setRunFilter("published")}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  runFilter === "published" ? "bg-white text-emerald-700 shadow-2xs" : "text-slate-500 hover:text-slate-700"
-                }`}
-              >
-                Published
-              </button>
-              <button
-                type="button"
-                onClick={() => setRunFilter("drafted")}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  runFilter === "drafted" ? "bg-white text-amber-700 shadow-2xs" : "text-slate-500 hover:text-slate-700"
-                }`}
-              >
-                Drafts
-              </button>
-              <button
-                type="button"
-                onClick={() => setRunFilter("failed")}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  runFilter === "failed" ? "bg-white text-rose-700 shadow-2xs" : "text-slate-500 hover:text-slate-700"
-                }`}
-              >
-                Failed
-              </button>
+            <div className="inline-flex rounded-full p-1 gap-1 bg-white border border-[#1d293f]/10 text-xs">
+              {(
+                [
+                  { id: "all", label: `All (${runs.length})` },
+                  { id: "published", label: "Published" },
+                  { id: "drafted", label: "Drafts" },
+                  { id: "failed", label: "Failed" },
+                ] as const
+              ).map((tab) => {
+                const active = runFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setRunFilter(tab.id)}
+                    className="px-3 py-1 rounded-full font-semibold transition text-[11.5px]"
+                    style={
+                      active
+                        ? { background: "#162033", color: "#ffffff" }
+                        : { color: "#5a6578" }
+                    }
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
 
             <button
+              type="button"
               onClick={loadData}
               disabled={loading}
-              className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 hover:bg-indigo-50 transition"
+              className="text-xs font-bold text-[#1d293f] hover:text-[#2563eb] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#1d293f]/12 hover:border-[#2563eb]/40 transition"
               title="Refresh activity logs"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -778,55 +858,74 @@ export function OverviewTab() {
 
         <Table>
           <TableHeader>
-            <TableRow className="bg-slate-50/60">
-              <TableHead className="font-semibold text-slate-700 text-xs">Keyword</TableHead>
-              <TableHead className="font-semibold text-slate-700 text-xs">Status</TableHead>
-              <TableHead className="font-semibold text-slate-700 text-xs">WordPress Article</TableHead>
-              <TableHead className="font-semibold text-slate-700 text-xs">Duration</TableHead>
-              <TableHead className="font-semibold text-slate-700 text-xs">Completed At</TableHead>
+            <TableRow className="bg-[#faf2e4]/45 hover:bg-[#faf2e4]/45">
+              <TableHead className="font-bold text-[#5a6578] text-[11px] uppercase tracking-wider font-mono">
+                Keyword
+              </TableHead>
+              <TableHead className="font-bold text-[#5a6578] text-[11px] uppercase tracking-wider font-mono">
+                Status
+              </TableHead>
+              <TableHead className="font-bold text-[#5a6578] text-[11px] uppercase tracking-wider font-mono">
+                WordPress Article
+              </TableHead>
+              <TableHead className="font-bold text-[#5a6578] text-[11px] uppercase tracking-wider font-mono">
+                Duration
+              </TableHead>
+              <TableHead className="font-bold text-[#5a6578] text-[11px] uppercase tracking-wider font-mono">
+                Completed At
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={5} className="py-10 text-center text-slate-400">
-                  <div className="flex items-center justify-center space-x-2">
-                    <RefreshCw className="w-4 h-4 animate-spin text-indigo-600" />
+                <TableCell colSpan={5} className="py-10 text-center text-[#5a6578]">
+                  <div className="flex items-center justify-center space-x-2 text-xs font-medium">
+                    <RefreshCw className="w-4 h-4 animate-spin text-[#2563eb]" />
                     <span>Loading real-time execution logs...</span>
                   </div>
                 </TableCell>
               </TableRow>
             ) : filteredRuns.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="py-10 text-center text-slate-400 text-xs">
+                <TableCell colSpan={5} className="py-10 text-center text-[#5a6578] text-xs">
                   {runFilter === "all"
-                    ? "No execution runs recorded yet. Click \"Generate & Post Next\" to begin!"
+                    ? 'No execution runs recorded yet. Click "Generate & Post Next" to publish your first article!'
                     : `No ${runFilter} runs found in activity history.`}
                 </TableCell>
               </TableRow>
             ) : (
               filteredRuns.map((run) => (
-                <TableRow key={run.id} className="hover:bg-slate-50/80 transition text-xs">
-                  <TableCell className="font-semibold text-slate-900 max-w-xs truncate">
+                <TableRow key={run.id} className="hover:bg-[#fdf8f0]/75 transition text-xs">
+                  <TableCell className="font-bold text-[#1d293f] max-w-xs truncate">
                     {run.keyword_text}
                   </TableCell>
                   <TableCell>
                     {run.status === "drafted" ? (
-                      <Badge variant="info" className="font-semibold text-[11px] bg-amber-50 text-amber-800 border-amber-200">
+                      <span
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-full font-bold text-[11px]"
+                        style={{ background: "#fdece0", color: "#c6510c", border: "1px solid rgba(242,122,46,0.3)" }}
+                      >
                         WP Draft
-                      </Badge>
+                      </span>
                     ) : run.status === "published" || run.status === "success" ? (
-                      <Badge variant="success" className="font-semibold text-[11px]">
+                      <span
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-full font-bold text-[11px]"
+                        style={{ background: "#eaf9ef", color: "#15803d", border: "1px solid #bbf7d0" }}
+                      >
                         Published Live
-                      </Badge>
+                      </span>
                     ) : run.status === "cost_blocked" ? (
-                      <Badge variant="warning" className="font-semibold text-[11px]">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-amber-100 text-amber-800">
                         Quota Exceeded
-                      </Badge>
+                      </span>
                     ) : (
-                      <Badge variant="destructive" className="font-semibold text-[11px]" title={run.fail_reasons || ""}>
+                      <span
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-rose-50 text-rose-700 border border-rose-200"
+                        title={run.fail_reasons || ""}
+                      >
                         Failed
-                      </Badge>
+                      </span>
                     )}
                   </TableCell>
                   <TableCell>
@@ -835,7 +934,7 @@ export function OverviewTab() {
                         href={run.wp_post_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center space-x-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline"
+                        className="inline-flex items-center space-x-1.5 text-xs font-bold text-[#2563eb] hover:text-[#1d4ed8] hover:underline"
                       >
                         <span>
                           {run.status === "drafted" ? "View WP Draft" : "View Live Article"}
@@ -843,13 +942,13 @@ export function OverviewTab() {
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     ) : (
-                      <span className="text-slate-400 text-xs">—</span>
+                      <span className="text-[#94a3b8] text-xs">—</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-slate-600 text-xs font-mono">
+                  <TableCell className="text-[#5a6578] text-xs font-mono font-semibold">
                     {run.duration_seconds ? `${run.duration_seconds}s` : "—"}
                   </TableCell>
-                  <TableCell className="text-slate-400 text-xs whitespace-nowrap">
+                  <TableCell className="text-[#5a6578] text-xs whitespace-nowrap">
                     {new Date(run.created_at).toLocaleString([], {
                       dateStyle: "medium",
                       timeStyle: "short",

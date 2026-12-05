@@ -335,15 +335,15 @@ export function ProfileTab() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
-      {/* ── TOP PROFILE HERO BANNER (EMERALD & OBSIDIAN) ─────────────────── */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white p-6 sm:p-8 shadow-xl border border-slate-800/90">
-        <div className="absolute top-0 right-0 -mt-14 -mr-14 w-72 h-72 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-14 w-56 h-56 bg-teal-400/10 rounded-full blur-2xl pointer-events-none" />
-
+      {/* ── TOP PROFILE HERO BANNER (WPAutoPoster Editorial Navy) ────────── */}
+      <div className="wp-dash-hero p-6 sm:p-8 text-white">
         <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
           {/* Left Avatar & Identity */}
           <div className="flex items-center space-x-4 sm:space-x-5">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-lg shadow-emerald-950/60 ring-4 ring-emerald-400/20 shrink-0">
+            <div
+              className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-lg ring-4 ring-[#f27a2e]/25 shrink-0"
+              style={{ background: "linear-gradient(135deg, #fb923c, #e14d2a)" }}
+            >
               {initial}
             </div>
             <div className="min-w-0">
@@ -388,8 +388,8 @@ export function ProfileTab() {
 
           {/* Right Plan Badge & Quick Links */}
           <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2.5 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-white/10">
-            <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-xl bg-emerald-500/10 backdrop-blur-md border border-emerald-400/25">
-              <Zap className="w-4 h-4 text-emerald-400 fill-emerald-400" />
+            <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-xl bg-[#f27a2e]/15 backdrop-blur-md border border-[#f27a2e]/35">
+              <Zap className="w-4 h-4 text-[#ffba8c] fill-[#ffba8c]" />
               <span className="text-xs font-bold uppercase tracking-wide text-white">
                 {currentUser?.subscription_tier || "free"} Plan
               </span>
@@ -407,14 +407,14 @@ export function ProfileTab() {
             <div className="flex items-center space-x-2">
               <Link
                 href="/billing"
-                className="text-xs font-semibold text-emerald-300 hover:text-white px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/25 transition flex items-center space-x-1.5"
+                className="text-xs font-semibold text-[#ffba8c] hover:text-white px-3.5 py-1.5 rounded-full bg-[#f27a2e]/15 hover:bg-[#f27a2e]/25 border border-[#f27a2e]/35 transition flex items-center space-x-1.5"
               >
                 <CreditCard className="w-3.5 h-3.5" />
                 <span>Billing &amp; Plans</span>
               </Link>
               <Link
                 href="/settings"
-                className="text-xs font-semibold text-slate-200 hover:text-white px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center space-x-1.5"
+                className="text-xs font-semibold text-slate-200 hover:text-white px-3.5 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center space-x-1.5"
               >
                 <Settings className="w-3.5 h-3.5" />
                 <span>Site Settings</span>

@@ -284,14 +284,12 @@ export function BillingTab() {
       </div>
 
       {/* User's Active Subscription & Validity Summary Card */}
-      <div className="bg-gradient-to-r from-indigo-900 via-indigo-850 to-slate-900 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden border border-indigo-700/40">
-        <div className="absolute right-0 top-0 translate-x-12 -translate-y-12 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-
+      <div className="wp-dash-hero p-6 sm:p-7 text-white">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
           {/* Plan Info */}
           <div className="space-y-2">
             <div className="flex items-center space-x-2.5">
-              <span className="text-xs font-bold uppercase tracking-wider text-indigo-300">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#ffba8c] font-mono">
                 Your Current Subscription
               </span>
               <Badge
@@ -306,7 +304,7 @@ export function BillingTab() {
               <h3 className="text-3xl font-extrabold tracking-tight capitalize text-white">
                 {currentTier === "free" ? "Free Starter Plan" : `${currentTier} Plan`}
               </h3>
-              <span className="text-xs text-indigo-200 font-medium">
+              <span className="text-xs text-[#c5d1e3] font-medium">
                 • {quotaTotal} articles / month
               </span>
             </div>
@@ -314,7 +312,7 @@ export function BillingTab() {
             {/* Validity Date Highlight */}
             {validityInfo ? (
               <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-                <span className="flex items-center space-x-1.5 text-indigo-200 font-medium bg-white/10 px-3 py-1 rounded-full border border-white/10">
+                <span className="flex items-center space-x-1.5 text-[#d8e1ee] font-medium bg-white/10 px-3 py-1 rounded-full border border-white/10">
                   <Calendar className={`w-3.5 h-3.5 ${validityInfo.isExpired ? "text-rose-400" : "text-emerald-400"}`} />
                   <span>
                     {validityInfo.isExpired ? (
@@ -339,34 +337,37 @@ export function BillingTab() {
                 </span>
               </div>
             ) : (
-              <div className="text-xs text-indigo-300 flex items-center space-x-1.5">
-                <Clock className="w-3.5 h-3.5" />
+              <div className="text-xs text-[#c5d1e3] flex items-center space-x-1.5">
+                <Clock className="w-3.5 h-3.5 text-[#ffba8c]" />
                 <span>Subscription resets monthly based on active plan cycle</span>
               </div>
             )}
           </div>
 
           {/* Quota Progress Meter */}
-          <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/15 w-full md:w-80 shrink-0 space-y-2.5">
+          <div className="bg-white/[0.07] backdrop-blur-md rounded-xl p-4 border border-white/15 w-full md:w-80 shrink-0 space-y-2.5">
             <div className="flex justify-between items-center text-xs">
-              <span className="text-indigo-200 font-semibold flex items-center space-x-1.5">
-                <Zap className="w-3.5 h-3.5 text-amber-400" />
+              <span className="text-[#d8e1ee] font-semibold flex items-center space-x-1.5">
+                <Zap className="w-3.5 h-3.5 text-[#f27a2e]" />
                 <span>Monthly Quota</span>
               </span>
-              <span className="font-bold text-white">
+              <span className="font-bold text-white font-mono">
                 {quotaUsed} / {quotaTotal} used
               </span>
             </div>
 
             {/* Progress bar */}
-            <div className="w-full bg-black/30 rounded-full h-2.5 overflow-hidden">
+            <div className="w-full bg-black/35 rounded-full h-2.5 overflow-hidden">
               <div
-                className="bg-gradient-to-r from-emerald-400 to-indigo-400 h-2.5 rounded-full transition-all duration-500"
-                style={{ width: `${quotaPercent}%` }}
+                className="h-2.5 rounded-full transition-all duration-500"
+                style={{
+                  width: `${quotaPercent}%`,
+                  background: "linear-gradient(90deg, #fbbf24, #f27a2e)",
+                }}
               />
             </div>
 
-            <div className="flex justify-between items-center text-[11px] text-indigo-200">
+            <div className="flex justify-between items-center text-[11px] text-[#c5d1e3]">
               <span>{quotaRemaining} articles remaining</span>
               <span>{100 - quotaPercent}% available</span>
             </div>
@@ -395,18 +396,18 @@ export function BillingTab() {
                   isCurrentPlan
                     ? "border-2 border-emerald-500 ring-4 ring-emerald-500/15 shadow-xl shadow-emerald-500/5 bg-gradient-to-b from-emerald-50/30 via-white to-white"
                     : isPopular
-                    ? "border-2 border-indigo-600 shadow-lg shadow-indigo-100"
-                    : "border border-slate-200 hover:border-slate-300 hover:shadow-md"
+                    ? "border-2 border-[#f27a2e] shadow-lg bg-gradient-to-b from-[#fff6ef] via-white to-white"
+                    : "border border-[#1d293f]/10 hover:border-[#f27a2e]/40 hover:shadow-md"
                 }`}
               >
                 {/* Current Plan Badge */}
                 {isCurrentPlan ? (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-emerald-600 text-white text-[11px] font-bold uppercase tracking-wider py-1 px-4 rounded-full shadow-md flex items-center space-x-1.5 whitespace-nowrap">
+                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#16a34a] text-white text-[11px] font-bold uppercase tracking-wider py-1 px-4 rounded-full shadow-md flex items-center space-x-1.5 whitespace-nowrap">
                     <CheckCircle2 className="w-3.5 h-3.5 text-white" />
                     <span>Your Current Plan</span>
                   </div>
                 ) : isPopular ? (
-                  <div className="absolute -top-3 right-6 bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-wider py-1 px-3 rounded-full shadow-sm">
+                  <div className="absolute -top-3 right-6 bg-[#f27a2e] text-white text-[10px] font-bold uppercase tracking-wider font-mono py-1 px-3 rounded-full shadow-sm">
                     Most Popular
                   </div>
                 ) : null}
@@ -418,8 +419,8 @@ export function BillingTab() {
                         isCurrentPlan
                           ? "text-emerald-700"
                           : isPopular
-                          ? "text-indigo-600"
-                          : "text-slate-400"
+                          ? "text-[#c6510c]"
+                          : "text-[#5a6578]"
                       }`}
                     >
                       {plan.name}
@@ -436,7 +437,7 @@ export function BillingTab() {
                     ₹{plan.priceINR.toLocaleString()}{" "}
                     <span className="text-sm font-medium text-slate-500">/ mo</span>
                   </div>
-                  <div className="text-xs text-indigo-600 font-semibold mb-4">
+                  <div className="text-xs text-[#2563eb] font-semibold mb-4">
                     or ${plan.priceUSDT} USDT (Crypto)
                   </div>
 
@@ -491,7 +492,7 @@ export function BillingTab() {
                         onClick={() => handlePayU(plan.id)}
                         className={`w-full text-xs font-semibold py-2.5 h-10 shadow-sm ${
                           isPopular
-                            ? "bg-indigo-600 hover:bg-indigo-700 text-white"
+                            ? "bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-full"
                             : "bg-emerald-600 hover:bg-emerald-700 text-white"
                         }`}
                       >

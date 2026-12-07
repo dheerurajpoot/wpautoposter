@@ -7,6 +7,7 @@ import { useAuth } from "@/context/auth-context";
 import { useProject } from "@/context/project-context";
 import { AuthScreen } from "@/components/auth/AuthScreen";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { QuotaAlertBanner } from "@/components/dashboard/QuotaAlertBanner";
 import { Menu, X, Globe, Plus, LifeBuoy } from "lucide-react";
 import "@/styles/dashboard-theme.css";
@@ -83,7 +84,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const isSiteConnected = Boolean(activeProject?.wp_base_url && activeProject?.wp_api_user);
 
   return (
-    <div className="wp-dashboard-shell h-screen max-h-screen overflow-hidden flex flex-col md:flex-row">
+    <div className="wp-dashboard-shell h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col md:flex-row">
       {/* Mobile Top Header */}
       <header
         className="md:hidden h-14 border-b border-white/10 flex items-center justify-between px-3.5 shrink-0 z-30"
@@ -98,38 +99,46 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
         <div className="flex items-center space-x-2">
           {activeProject && (
-            <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[11px] text-[#d8e1ee] border border-white/15 max-w-[140px] truncate">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/15 text-[11px] text-[#d8e1ee] border border-white/15 max-w-[145px] truncate transition"
+              title="Switch website project"
+            >
               <span
                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                   isSiteConnected ? "bg-[#22c55e]" : "bg-[#f27a2e]"
                 }`}
               />
               <span className="truncate font-medium">{activeProject.name}</span>
-            </div>
+            </button>
           )}
           <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 text-[#d8e1ee] hover:text-white hover:bg-white/10 rounded-lg transition"
-            aria-label="Toggle navigation menu"
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="p-2 text-[#d8e1ee] hover:text-white hover:bg-white/10 rounded-lg transition active:scale-95"
+            aria-label={mobileMenuOpen ? "Close navigation drawer" : "Open navigation drawer"}
+            aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
       </header>
 
-      {/* Mobile Backdrop Overlay */}
+      {/* Mobile Drawer Backdrop Overlay (z-40 sits strictly BELOW Sidebar z-50) */}
       {mobileMenuOpen && (
         <div
           onClick={() => setMobileMenuOpen(false)}
-          className="fixed inset-0 bg-[#0d1526]/70 backdrop-blur-xs z-40 md:hidden animate-in fade-in duration-200"
+          className="fixed inset-0 bg-[#0d1526]/70 backdrop-blur-xs z-40 md:hidden wp-backdrop-fade"
+          aria-hidden="true"
         />
       )}
 
-      {/* Persistent Docked Sidebar */}
+      {/* Persistent Docked Sidebar (z-50 on mobile slide drawer, z-20 relative on desktop) */}
       <Sidebar isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
 
       {/* Main Content Area */}
-      <div className="flex-1 h-full min-w-0 flex flex-col wp-dashboard-main overflow-hidden">
+      <div className="flex-1 min-h-0 min-w-0 flex flex-col wp-dashboard-main overflow-hidden">
         {/* Sleek Contextual Desktop Top Bar */}
         <div
           className="hidden md:flex items-center justify-between px-6 lg:px-8 h-14 shrink-0 z-20"
@@ -193,12 +202,15 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* Independently Scrollable Workspace Content */}
-        <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        {/* Independently Scrollable Workspace Content (extra bottom padding on mobile for bottom dock) */}
+        <main className="flex-1 min-w-0 overflow-y-auto p-4 pb-24 sm:p-6 sm:pb-24 md:pb-8 lg:p-8">
           <QuotaAlertBanner />
           {children}
         </main>
       </div>
+
+      {/* Native-Style Mobile Bottom Navigation Dock + Expandable Menus Sheet */}
+      <MobileBottomNav />
     </div>
   );
 }

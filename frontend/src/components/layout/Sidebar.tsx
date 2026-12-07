@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
-import { apiFetch } from "@/lib/api";
 import { ProjectSwitcher } from "./ProjectSwitcher";
+import { useNavBadges } from "./useNavBadges";
 import {
   LayoutDashboard,
   ListTodo,
@@ -30,33 +30,17 @@ interface SidebarProps {
 export function Sidebar({ isOpen = false, onClose, className = "" }: SidebarProps) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
-  const [pendingCryptoCount, setPendingCryptoCount] = useState<number>(0);
-  const [userUnreadSupport, setUserUnreadSupport] = useState<number>(0);
-  const [adminUnreadSupport, setAdminUnreadSupport] = useState<number>(0);
+  const { pendingCryptoCount, userUnreadSupport, adminUnreadSupport } = useNavBadges(user);
 
+  // Close drawer on Escape key
   useEffect(() => {
-    const refreshBadges = () => {
-      if (!user) return;
-      apiFetch<{ unreadCount?: number }>("/api/dashboard/support/tickets")
-        .then((data) => setUserUnreadSupport(data?.unreadCount || 0))
-        .catch(() => {});
-
-      if (user.role === "admin") {
-        apiFetch<any>("/api/admin/crypto/pending")
-          .then((data) => setPendingCryptoCount(data?.payments?.length || data?.pending?.length || 0))
-          .catch(() => {});
-        apiFetch<{ stats?: { unreadByAdmin?: number } }>("/api/admin/support/tickets")
-          .then((data) => setAdminUnreadSupport(data?.stats?.unreadByAdmin || 0))
-          .catch(() => {});
-      }
+    if (!isOpen || !onClose) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
     };
-
-    refreshBadges();
-    if (typeof window !== "undefined") {
-      window.addEventListener("support-updated", refreshBadges);
-      return () => window.removeEventListener("support-updated", refreshBadges);
-    }
-  }, [user]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
 
   const used = user?.used_this_month || 0;
   const totalQuota = user?.monthly_quota || 0;
@@ -72,23 +56,22 @@ export function Sidebar({ isOpen = false, onClose, className = "" }: SidebarProp
     `group relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13.5px] font-semibold transition-all duration-150 ${
       active
         ? "bg-[#f27a2e]/15 text-white border border-[#f27a2e]/35 shadow-sm"
-        : "text-[#bac7db] border border-transparent hover:bg-white/[0.06] hover:text-white"
+        : "text-[#bac7db] border border-transparent hover:bg-white/[0.06] hover:text-white active:scale-[0.98]"
     }`;
 
   const adminNavLinkClass = (active: boolean) =>
     `group relative w-full flex items-center justify-between px-3 py-2 rounded-xl text-[13px] font-semibold transition-all duration-150 ${
       active
         ? "bg-[#f27a2e] text-white shadow-md shadow-[#f27a2e]/25"
-        : "text-[#ffba8c]/90 hover:bg-white/[0.06] hover:text-white"
+        : "text-[#ffba8c]/90 hover:bg-white/[0.06] hover:text-white active:scale-[0.98]"
     }`;
 
   return (
     <aside
-      className={`wp-sidebar-surface text-[#d8e1ee] flex flex-col justify-between border-r border-white/10 z-30 select-none ${
-        isOpen
-          ? "fixed inset-y-0 left-0 w-72 max-w-[85vw] h-full shadow-2xl flex md:relative md:w-[264px] md:h-screen md:shadow-none"
-          : "hidden md:flex md:w-[264px] md:h-screen md:shrink-0"
-      } ${className}`}
+      aria-hidden={!isOpen ? undefined : false}
+      className={`wp-sidebar-surface text-[#d8e1ee] flex flex-col justify-between border-r border-white/10 select-none fixed inset-y-0 left-0 z-50 w-[280px] max-w-[85vw] h-[100dvh] shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        isOpen ? "translate-x-0 pointer-events-auto" : "-translate-x-full pointer-events-none"
+      } md:relative md:inset-auto md:z-20 md:w-[264px] md:h-screen md:translate-x-0 md:pointer-events-auto md:shadow-none md:shrink-0 ${className}`}
     >
       <div className="flex flex-col min-h-0 flex-1">
         {/* Brand Header */}
@@ -117,11 +100,12 @@ export function Sidebar({ isOpen = false, onClose, className = "" }: SidebarProp
             </span>
             {onClose && (
               <button
+                type="button"
                 onClick={onClose}
-                className="md:hidden p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-lg transition"
+                className="md:hidden p-1.5 text-slate-300 hover:text-white bg-white/[0.06] hover:bg-white/15 rounded-lg transition"
                 aria-label="Close sidebar"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
@@ -348,6 +332,7 @@ export function Sidebar({ isOpen = false, onClose, className = "" }: SidebarProp
             </div>
           </Link>
           <button
+            type="button"
             onClick={logout}
             title="Sign Out"
             aria-label="Sign Out"

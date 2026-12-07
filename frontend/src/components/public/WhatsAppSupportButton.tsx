@@ -1,10 +1,20 @@
 "use client";
 
 import React from "react";
+import { usePathname } from "next/navigation";
+import { useAuth } from "@/context/auth-context";
 
 const WHATSAPP_SUPPORT_URL = "https://wa.me/917755089819";
+const PUBLIC_ROUTES = ["/about", "/contact", "/terms", "/privacy", "/faq", "/login"];
 
 export function WhatsAppSupportButton() {
+  const { user } = useAuth();
+  const pathname = usePathname();
+
+  const isPublicPage =
+    PUBLIC_ROUTES.includes(pathname || "") || ((pathname === "/" || pathname === "") && !user);
+  const hasMobileBottomNav = Boolean(user && !isPublicPage);
+
   return (
     <a
       href={WHATSAPP_SUPPORT_URL}
@@ -16,7 +26,11 @@ export function WhatsAppSupportButton() {
         fontFamily: '"Instrument Sans", system-ui, -apple-system, sans-serif',
         backgroundColor: "#162033",
       }}
-      className="group fixed bottom-4 right-4 z-[38] inline-flex items-center gap-2.5 rounded-full text-white p-1.5 sm:pr-4 border border-white/15 shadow-[0_26px_64px_-20px_rgba(29,41,63,0.45)] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+      className={`group fixed right-3.5 md:right-4 z-[35] inline-flex items-center gap-2.5 rounded-full text-white p-1.5 sm:pr-4 border border-white/15 shadow-[0_26px_64px_-20px_rgba(29,41,63,0.45)] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${
+        hasMobileBottomNav
+          ? "bottom-[78px] md:bottom-4"
+          : "bottom-4"
+      }`}
     >
       {/* WhatsApp Brand Icon Circle with Live Online Dot */}
       <span className="relative flex h-[38px] w-[38px] items-center justify-center rounded-full bg-gradient-to-br from-[#22c55e] to-[#16a34a] shrink-0 transition-transform duration-200 group-hover:scale-105">

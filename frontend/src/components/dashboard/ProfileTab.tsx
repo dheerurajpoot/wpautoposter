@@ -387,8 +387,8 @@ export function ProfileTab() {
           </div>
 
           {/* Right Plan Badge & Quick Links */}
-          <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2.5 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-white/10">
-            <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-xl bg-[#f27a2e]/15 backdrop-blur-md border border-[#f27a2e]/35">
+          <div className="w-full md:w-auto flex flex-col items-stretch md:items-end gap-2.5 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-white/10">
+            <div className="inline-flex items-center self-start md:self-end space-x-2 px-3.5 py-1.5 rounded-xl bg-[#f27a2e]/15 backdrop-blur-md border border-[#f27a2e]/35">
               <Zap className="w-4 h-4 text-[#ffba8c] fill-[#ffba8c]" />
               <span className="text-xs font-bold uppercase tracking-wide text-white">
                 {currentUser?.subscription_tier || "free"} Plan
@@ -404,19 +404,19 @@ export function ProfileTab() {
               </span>
             </div>
 
-            <div className="flex items-center space-x-2">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full md:w-auto">
               <Link
                 href="/billing"
-                className="text-xs font-semibold text-[#ffba8c] hover:text-white px-3.5 py-1.5 rounded-full bg-[#f27a2e]/15 hover:bg-[#f27a2e]/25 border border-[#f27a2e]/35 transition flex items-center space-x-1.5"
+                className="text-xs font-semibold text-[#ffba8c] hover:text-white px-3.5 py-2 sm:py-1.5 rounded-full bg-[#f27a2e]/15 hover:bg-[#f27a2e]/25 border border-[#f27a2e]/35 transition flex items-center justify-center space-x-1.5"
               >
-                <CreditCard className="w-3.5 h-3.5" />
+                <CreditCard className="w-3.5 h-3.5 shrink-0" />
                 <span>Billing &amp; Plans</span>
               </Link>
               <Link
                 href="/settings"
-                className="text-xs font-semibold text-slate-200 hover:text-white px-3.5 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center space-x-1.5"
+                className="text-xs font-semibold text-slate-200 hover:text-white px-3.5 py-2 sm:py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center justify-center space-x-1.5"
               >
-                <Settings className="w-3.5 h-3.5" />
+                <Settings className="w-3.5 h-3.5 shrink-0" />
                 <span>Site Settings</span>
               </Link>
             </div>
@@ -425,22 +425,22 @@ export function ProfileTab() {
       </div>
 
       {/* ── ACCOUNT SNAPSHOT KPI STRIP ───────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* KPI 1: Projects Created */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm hover:border-emerald-200 transition">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Projects Created
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-sm hover:border-emerald-200 transition">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+              Projects
             </span>
-            <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
-              <FolderKanban className="w-4 h-4" />
+            <div className="p-1.5 sm:p-2 rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
+              <FolderKanban className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="mt-2.5 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-slate-900">{projectSummary.totalProjects}</span>
-            <span className="text-sm font-semibold text-slate-400">/ {maxProjects}</span>
+          <div className="mt-2 sm:mt-2.5 flex items-baseline gap-1 sm:gap-1.5">
+            <span className="text-xl sm:text-2xl font-black text-slate-900">{projectSummary.totalProjects}</span>
+            <span className="text-xs sm:text-sm font-semibold text-slate-400">/ {maxProjects}</span>
           </div>
-          <div className="mt-2.5 space-y-1">
+          <div className="mt-2 sm:mt-2.5 space-y-1">
             <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-500 ${
@@ -449,57 +449,57 @@ export function ProfileTab() {
                 style={{ width: `${projectSlotPercent}%` }}
               />
             </div>
-            <p className="text-[11px] text-slate-500 font-medium">
+            <p className="text-[10.5px] sm:text-[11px] text-slate-500 font-medium truncate">
               {remainingProjectSlots > 0
-                ? `${remainingProjectSlots} project ${remainingProjectSlots === 1 ? "slot" : "slots"} available`
-                : "Plan project limit reached"}
+                ? `${remainingProjectSlots} ${remainingProjectSlots === 1 ? "slot" : "slots"} left`
+                : "Limit reached"}
             </p>
           </div>
         </div>
 
         {/* KPI 2: Connected WordPress Sites */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm hover:border-emerald-200 transition">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-sm hover:border-emerald-200 transition">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
               Connected Sites
             </span>
-            <div className="p-2 rounded-xl bg-teal-50 text-teal-600">
-              <Globe className="w-4 h-4" />
+            <div className="p-1.5 sm:p-2 rounded-xl bg-teal-50 text-teal-600 shrink-0">
+              <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="mt-2.5 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-slate-900">{projectSummary.connectedSitesCount}</span>
-            <span className="text-xs font-semibold text-slate-400">
-              of {projectSummary.totalProjects} {projectSummary.totalProjects === 1 ? "project" : "projects"}
+          <div className="mt-2 sm:mt-2.5 flex flex-wrap items-baseline gap-1 sm:gap-1.5">
+            <span className="text-xl sm:text-2xl font-black text-slate-900">{projectSummary.connectedSitesCount}</span>
+            <span className="text-[11px] sm:text-xs font-semibold text-slate-400">
+              of {projectSummary.totalProjects} {projectSummary.totalProjects === 1 ? "site" : "sites"}
             </span>
           </div>
-          <div className="mt-3 flex items-center gap-1.5 text-[11px] font-medium">
+          <div className="mt-2.5 sm:mt-3 flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-medium">
             {projectSummary.activeCronCount > 0 ? (
-              <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                {projectSummary.activeCronCount} auto-posting live
+              <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full truncate">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                <span className="truncate">{projectSummary.activeCronCount} active cron</span>
               </span>
             ) : (
-              <span className="text-slate-500">No active auto-post schedules</span>
+              <span className="text-slate-500 truncate">No active schedules</span>
             )}
           </div>
         </div>
 
         {/* KPI 3: Monthly Article Quota */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm hover:border-emerald-200 transition">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-sm hover:border-emerald-200 transition">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
               Monthly Quota
             </span>
-            <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
-              <Zap className="w-4 h-4" />
+            <div className="p-1.5 sm:p-2 rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
+              <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="mt-2.5 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-slate-900">{used}</span>
-            <span className="text-sm font-semibold text-slate-400">/ {quota}</span>
+          <div className="mt-2 sm:mt-2.5 flex items-baseline gap-1 sm:gap-1.5">
+            <span className="text-xl sm:text-2xl font-black text-slate-900">{used}</span>
+            <span className="text-xs sm:text-sm font-semibold text-slate-400">/ {quota}</span>
           </div>
-          <div className="mt-2.5 space-y-1">
+          <div className="mt-2 sm:mt-2.5 space-y-1">
             <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-500 ${
@@ -512,28 +512,28 @@ export function ProfileTab() {
                 style={{ width: `${quotaPercent}%` }}
               />
             </div>
-            <p className="text-[11px] text-slate-500 font-medium">
-              <strong className="text-slate-700">{quotaRemaining}</strong> articles remaining this cycle
+            <p className="text-[10.5px] sm:text-[11px] text-slate-500 font-medium truncate">
+              <strong className="text-slate-700">{quotaRemaining}</strong> articles left
             </p>
           </div>
         </div>
 
         {/* KPI 4: Published Output */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm hover:border-emerald-200 transition">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Published Content
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-sm hover:border-emerald-200 transition">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+              Published
             </span>
-            <div className="p-2 rounded-xl bg-slate-100 text-slate-700">
-              <Layers className="w-4 h-4" />
+            <div className="p-1.5 sm:p-2 rounded-xl bg-slate-100 text-slate-700 shrink-0">
+              <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="mt-2.5 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-emerald-700">{projectSummary.totalPublished}</span>
-            <span className="text-xs font-semibold text-slate-400">posts live</span>
+          <div className="mt-2 sm:mt-2.5 flex flex-wrap items-baseline gap-1 sm:gap-1.5">
+            <span className="text-xl sm:text-2xl font-black text-emerald-700">{projectSummary.totalPublished}</span>
+            <span className="text-[11px] sm:text-xs font-semibold text-slate-400">posts live</span>
           </div>
-          <p className="mt-3 text-[11px] text-slate-500 font-medium">
-            Across <strong className="text-slate-700">{projectSummary.totalKeywords}</strong> total queued keywords
+          <p className="mt-2.5 sm:mt-3 text-[10.5px] sm:text-[11px] text-slate-500 font-medium truncate">
+            <strong className="text-slate-700">{projectSummary.totalKeywords}</strong> total keywords
           </p>
         </div>
       </div>
@@ -563,14 +563,14 @@ export function ProfileTab() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="w-full sm:w-auto grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => refreshProjects()}
               disabled={projectsLoading}
-              className="border-slate-200 text-slate-600 hover:text-emerald-700 hover:border-emerald-300 h-9 text-xs font-semibold"
+              className="w-full sm:w-auto justify-center border-slate-200 text-slate-600 hover:text-emerald-700 hover:border-emerald-300 h-9 text-xs font-semibold"
             >
               <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${projectsLoading ? "animate-spin" : ""}`} />
               Refresh
@@ -579,18 +579,18 @@ export function ProfileTab() {
             {canCreateMore ? (
               <Link
                 href="/settings"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 transition h-9"
+                className="w-full sm:w-auto justify-center inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 transition h-9 whitespace-nowrap"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5 shrink-0" />
                 <span>Add / Connect Site</span>
               </Link>
             ) : (
               <Link
                 href="/billing"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-emerald-700 shadow-sm transition h-9"
+                className="w-full sm:w-auto justify-center inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-emerald-700 shadow-sm transition h-9 whitespace-nowrap"
               >
-                <Zap className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Upgrade for More Projects</span>
+                <Zap className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>Upgrade Slots</span>
               </Link>
             )}
           </div>
@@ -718,7 +718,7 @@ export function ProfileTab() {
                       </div>
 
                       {/* Metadata Grid */}
-                      <div className="grid grid-cols-3 gap-2 text-[11px]">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
                         <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
                           <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide flex items-center gap-1">
                             <Radio className="w-3 h-3 text-emerald-600" />
@@ -744,7 +744,7 @@ export function ProfileTab() {
                           </div>
                         </div>
 
-                        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                        <div className="col-span-2 sm:col-span-1 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
                           <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide flex items-center gap-1">
                             <ListTodo className="w-3 h-3 text-slate-500" />
                             <span>Keywords</span>
@@ -773,12 +773,12 @@ export function ProfileTab() {
                     </div>
 
                     {/* Card Footer Actions */}
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-2">
+                    <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="grid grid-cols-2 sm:flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => handleSwitchProject(proj, "/settings")}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition"
                         >
                           <Settings className="w-3.5 h-3.5" />
                           <span>Site Settings</span>
@@ -786,7 +786,7 @@ export function ProfileTab() {
                         <button
                           type="button"
                           onClick={() => handleSwitchProject(proj, "/keywords")}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition"
                         >
                           <ListTodo className="w-3.5 h-3.5" />
                           <span>Keywords</span>
@@ -797,13 +797,13 @@ export function ProfileTab() {
                         <button
                           type="button"
                           onClick={() => handleSwitchProject(proj)}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800 px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 transition"
+                          className="w-full sm:w-auto inline-flex items-center justify-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800 px-2.5 py-2 sm:py-1.5 rounded-lg bg-emerald-50/70 sm:bg-transparent hover:bg-emerald-50 transition"
                         >
                           <span>Switch Workspace</span>
                           <ArrowUpRight className="w-3.5 h-3.5" />
                         </button>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 px-2 py-1">
+                        <span className="inline-flex items-center justify-center sm:justify-start gap-1 text-[11px] font-bold text-emerald-700 px-2 py-1">
                           <CheckCircle className="w-3.5 h-3.5" />
                           <span>Current Workspace</span>
                         </span>
@@ -876,7 +876,7 @@ export function ProfileTab() {
                     (fullName.trim() === (currentUser?.full_name || "") &&
                       whatsappNumber.trim() === (currentUser?.whatsapp_number || ""))
                   }
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 font-bold shadow-sm shadow-emerald-600/20"
+                  className="w-full sm:w-auto justify-center bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 font-bold shadow-sm shadow-emerald-600/20"
                 >
                   {isUpdatingName ? (
                     <>
@@ -1024,7 +1024,7 @@ export function ProfileTab() {
                 <Button
                   type="submit"
                   disabled={isUpdatingPass || !currentPassword || !newPassword}
-                  className="bg-slate-900 hover:bg-slate-800 text-white font-bold"
+                  className="w-full sm:w-auto justify-center bg-slate-900 hover:bg-slate-800 text-white font-bold"
                 >
                   {isUpdatingPass ? (
                     <>

@@ -286,8 +286,8 @@ export function OverviewTab() {
       )}
 
       {/* ── EDITORIAL COMMAND HERO BANNER ────────────────────────────────── */}
-      <div className="wp-dash-hero p-6 sm:p-7">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="wp-dash-hero p-4 sm:p-7">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 lg:gap-6">
           <div className="space-y-3 max-w-3xl">
             {/* Live Workspace Status Chips */}
             <div className="flex flex-wrap items-center gap-2">
@@ -383,12 +383,12 @@ export function OverviewTab() {
           </div>
 
           {/* Right Action Controls */}
-          <div className="flex flex-wrap lg:flex-col sm:flex-row gap-2.5 shrink-0">
+          <div className="w-full lg:w-[236px] grid grid-cols-2 gap-2 shrink-0 pt-1 lg:pt-0">
             <button
               type="button"
               onClick={handleRunNow}
               disabled={running || !stats?.wpStatus?.isConnected}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold text-white transition-all hover:-translate-y-0.5 disabled:opacity-55 disabled:hover:translate-y-0"
+              className="col-span-2 w-full inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-2.5 rounded-full text-sm font-bold text-white transition-all hover:-translate-y-0.5 disabled:opacity-55 disabled:hover:translate-y-0"
               style={{
                 background: "#2563eb",
                 boxShadow: "0 10px 24px -10px rgba(37, 99, 235, 0.8)",
@@ -407,92 +407,90 @@ export function OverviewTab() {
               )}
             </button>
 
-            <div className="flex items-center gap-2">
-              <Link
-                href="/keywords"
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-[#e6ecf5] bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 transition whitespace-nowrap"
-              >
-                <PlusCircle className="w-3.5 h-3.5 text-[#ffba8c]" />
-                <span>Keywords</span>
-              </Link>
-              <Link
-                href="/settings"
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-[#e6ecf5] bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 transition whitespace-nowrap"
-              >
-                <Sliders className="w-3.5 h-3.5 text-[#93c5fd]" />
-                <span>Settings</span>
-              </Link>
-            </div>
+            <Link
+              href="/keywords"
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-full text-xs font-semibold text-[#e6ecf5] bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 transition whitespace-nowrap"
+            >
+              <PlusCircle className="w-3.5 h-3.5 text-[#ffba8c]" />
+              <span>Keywords</span>
+            </Link>
+            <Link
+              href="/settings"
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-full text-xs font-semibold text-[#e6ecf5] bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 transition whitespace-nowrap"
+            >
+              <Sliders className="w-3.5 h-3.5 text-[#93c5fd]" />
+              <span>Settings</span>
+            </Link>
           </div>
         </div>
       </div>
 
       {/* ── STREAMLINED 4-CARD HIGH-SIGNAL KPI GRID ──────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* KPI 1: Published & Drafts */}
-        <div className="wp-dash-card wp-dash-card-hover p-5">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono">
+        <div className="wp-dash-card wp-dash-card-hover p-3.5 sm:p-5">
+          <div className="flex items-center justify-between gap-1.5 mb-2">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono truncate">
               Published Live
             </span>
-            <div className="p-2 rounded-xl" style={{ background: "#eaf9ef", color: "#15803d" }}>
-              <CheckCircle2 className="w-4 h-4" />
+            <div className="p-1.5 sm:p-2 rounded-xl shrink-0" style={{ background: "#eaf9ef", color: "#15803d" }}>
+              <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="flex items-baseline gap-2.5">
-            <span className="text-3xl font-extrabold text-[#1d293f]">{stats?.publishedCount ?? 0}</span>
+          <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2.5">
+            <span className="text-2xl sm:text-3xl font-extrabold text-[#1d293f]">{stats?.publishedCount ?? 0}</span>
             <span
-              className="text-[11px] font-bold px-2 py-0.5 rounded-full"
+              className="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full whitespace-nowrap"
               style={{ background: "#fdece0", color: "#c6510c" }}
             >
               {stats?.draftedCount ?? 0} WP drafts
             </span>
           </div>
-          <p className="text-xs text-[#5a6578] mt-2 font-medium">
-            Synced directly to WordPress REST API
+          <p className="text-[11px] sm:text-xs text-[#5a6578] mt-1.5 sm:mt-2 font-medium leading-snug">
+            Synced to WordPress REST API
           </p>
         </div>
 
         {/* KPI 2: Planned Queue */}
-        <div className="wp-dash-card wp-dash-card-hover p-5">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono">
+        <div className="wp-dash-card wp-dash-card-hover p-3.5 sm:p-5">
+          <div className="flex items-center justify-between gap-1.5 mb-2">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono truncate">
               Queue Backlog
             </span>
-            <div className="p-2 rounded-xl" style={{ background: "#eef4ff", color: "#2563eb" }}>
-              <Layers className="w-4 h-4" />
+            <div className="p-1.5 sm:p-2 rounded-xl shrink-0" style={{ background: "#eef4ff", color: "#2563eb" }}>
+              <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-3xl font-extrabold text-[#1d293f]">{stats?.queueCount ?? 0}</span>
+          <div className="flex items-baseline justify-between gap-1.5">
+            <span className="text-2xl sm:text-3xl font-extrabold text-[#1d293f]">{stats?.queueCount ?? 0}</span>
             <Link
               href="/keywords"
-              className="text-xs font-bold text-[#2563eb] hover:underline inline-flex items-center gap-0.5"
+              className="text-[11px] sm:text-xs font-bold text-[#2563eb] hover:underline inline-flex items-center gap-0.5 shrink-0"
             >
               <span>Manage</span>
               <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
-          <p className="text-xs text-[#5a6578] mt-2 font-medium">
-            Planned keywords ready for autopilot
+          <p className="text-[11px] sm:text-xs text-[#5a6578] mt-1.5 sm:mt-2 font-medium leading-snug">
+            Keywords ready for autopilot
           </p>
         </div>
 
         {/* KPI 3: Monthly Quota */}
-        <div className="wp-dash-card wp-dash-card-hover p-5">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono">
+        <div className="wp-dash-card wp-dash-card-hover p-3.5 sm:p-5">
+          <div className="flex items-center justify-between gap-1.5 mb-2">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono truncate">
               Monthly Credits
             </span>
-            <div className="p-2 rounded-xl" style={{ background: "#fdece0", color: "#c6510c" }}>
-              <Zap className="w-4 h-4" />
+            <div className="p-1.5 sm:p-2 rounded-xl shrink-0" style={{ background: "#fdece0", color: "#c6510c" }}>
+              <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-3xl font-extrabold text-[#1d293f]">{remainingQuota}</span>
-            <span className="text-xs font-semibold text-[#5a6578]">/ {monthlyQuota} left</span>
+          <div className="flex flex-wrap items-baseline gap-1 sm:gap-1.5">
+            <span className="text-2xl sm:text-3xl font-extrabold text-[#1d293f]">{remainingQuota}</span>
+            <span className="text-[11px] sm:text-xs font-semibold text-[#5a6578]">/ {monthlyQuota} left</span>
           </div>
-          <div className="w-full h-1.5 rounded-full overflow-hidden mt-2.5 bg-[#f8f3eb]">
+          <div className="w-full h-1.5 rounded-full overflow-hidden mt-2 bg-[#f8f3eb]">
             <div
               className="h-full rounded-full transition-all duration-300"
               style={{
@@ -506,38 +504,38 @@ export function OverviewTab() {
               }}
             />
           </div>
-          <div className="text-[11px] text-[#5a6578] mt-1.5 font-medium flex items-center justify-between">
-            <span className="capitalize">{stats?.tierName || "free"} plan</span>
-            <span className="font-mono font-semibold text-[#1d293f]">{usedQuota} used</span>
+          <div className="text-[10.5px] sm:text-[11px] text-[#5a6578] mt-1.5 font-medium flex items-center justify-between gap-1">
+            <span className="capitalize truncate">{stats?.tierName || "free"} plan</span>
+            <span className="font-mono font-semibold text-[#1d293f] shrink-0">{usedQuota} used</span>
           </div>
         </div>
 
         {/* KPI 4: Pipeline Reliability & Target Site */}
-        <div className="wp-dash-card wp-dash-card-hover p-5">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono">
-              Engine Reliability
+        <div className="wp-dash-card wp-dash-card-hover p-3.5 sm:p-5">
+          <div className="flex items-center justify-between gap-1.5 mb-2">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono truncate">
+              Reliability
             </span>
-            <div className="p-2 rounded-xl" style={{ background: "#162033", color: "#6ee7b7" }}>
-              <ShieldCheck className="w-4 h-4" />
+            <div className="p-1.5 sm:p-2 rounded-xl shrink-0" style={{ background: "#162033", color: "#6ee7b7" }}>
+              <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#1d293f]">{stats?.successRate ?? 100}%</span>
+          <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2">
+            <span className="text-2xl sm:text-3xl font-extrabold text-[#1d293f]">{stats?.successRate ?? 100}%</span>
             {stats?.avgDurationSeconds ? (
-              <span className="text-[11px] font-mono font-semibold text-[#5a6578]">
+              <span className="text-[10.5px] sm:text-[11px] font-mono font-semibold text-[#5a6578]">
                 ~{stats.avgDurationSeconds}s avg
               </span>
             ) : null}
           </div>
-          <div className="mt-2 flex items-center gap-1.5 text-xs truncate">
+          <div className="mt-1.5 sm:mt-2 flex items-center gap-1.5 text-[11px] sm:text-xs truncate">
             {stats?.wpStatus?.isConnected ? (
               <span className="inline-flex items-center gap-1.5 text-[#15803d] font-semibold truncate">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a] shrink-0" />
                 <span className="truncate">{cleanSiteDomain(stats.wpStatus.url)}</span>
               </span>
             ) : (
-              <Link href="/settings" className="text-[#c6510c] font-bold hover:underline">
+              <Link href="/settings" className="text-[#c6510c] font-bold hover:underline truncate">
                 Connect target site →
               </Link>
             )}
@@ -548,23 +546,23 @@ export function OverviewTab() {
       {/* ── TWO-COLUMN CORE WORKSPACE: ENGINE TELEMETRY & UPCOMING QUEUE ─── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left Column (7 cols): Autopilot Status + 6-Agent Fleet */}
-        <div className="lg:col-span-7 wp-dash-card p-6 space-y-5">
-          <div className="flex items-center justify-between pb-3.5 border-b border-[#1d293f]/[0.08]">
-            <div className="flex items-center space-x-3">
-              <div className="p-2.5 rounded-xl" style={{ background: "#fdece0", color: "#c6510c" }}>
-                <Cpu className="w-5 h-5" />
+        <div className="lg:col-span-7 wp-dash-card p-4 sm:p-6 space-y-4 sm:space-y-5">
+          <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-[#1d293f]/[0.08]">
+            <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+              <div className="p-2 sm:p-2.5 rounded-xl shrink-0" style={{ background: "#fdece0", color: "#c6510c" }}>
+                <Cpu className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <h2 className="text-base font-extrabold text-[#1d293f]">
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-extrabold text-[#1d293f] truncate">
                   Autopilot Engine &amp; 6-Agent Fleet
                 </h2>
-                <p className="text-xs text-[#5a6578]">Live publishing posture for this WordPress project</p>
+                <p className="text-[11px] sm:text-xs text-[#5a6578] truncate">Live publishing posture for this WordPress project</p>
               </div>
             </div>
 
             <Link
               href="/settings"
-              className="text-xs font-bold text-[#2563eb] hover:text-[#1d4ed8] inline-flex items-center gap-1"
+              className="text-xs font-bold text-[#2563eb] hover:text-[#1d4ed8] inline-flex items-center gap-1 shrink-0"
             >
               <span>Configure</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -572,73 +570,73 @@ export function OverviewTab() {
           </div>
 
           {/* 2x2 Warm Telemetry Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3.5 rounded-xl bg-[#fdf8f0] border border-[#1d293f]/[0.08] space-y-1.5">
-              <div className="text-[10.5px] font-bold text-[#5a6578] uppercase tracking-wider font-mono">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            <div className="p-3 sm:p-3.5 rounded-xl bg-[#fdf8f0] border border-[#1d293f]/[0.08] space-y-1.5 min-w-0">
+              <div className="text-[10px] sm:text-[10.5px] font-bold text-[#5a6578] uppercase tracking-wider font-mono truncate">
                 Autopilot State
               </div>
               <div>
                 {stats?.automationStatus?.enabled ? (
                   <span
-                    className="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full"
+                    className="inline-flex items-center text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 rounded-full"
                     style={{ background: "#eaf9ef", color: "#15803d", border: "1px solid #bbf7d0" }}
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a] mr-1.5 animate-pulse" />
-                    Active · {stats.automationStatus.dailyLimit} posts/day
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a] mr-1.5 animate-pulse shrink-0" />
+                    <span className="truncate">Active · {stats.automationStatus.dailyLimit}/day</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center text-xs font-bold text-[#5a6578] bg-white border border-[#1d293f]/15 px-2.5 py-0.5 rounded-full">
+                  <span className="inline-flex items-center text-[11px] sm:text-xs font-bold text-[#5a6578] bg-white border border-[#1d293f]/15 px-2 sm:px-2.5 py-0.5 rounded-full">
                     Paused
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#fdf8f0] border border-[#1d293f]/[0.08] space-y-1.5">
-              <div className="text-[10.5px] font-bold text-[#5a6578] uppercase tracking-wider font-mono">
+            <div className="p-3 sm:p-3.5 rounded-xl bg-[#fdf8f0] border border-[#1d293f]/[0.08] space-y-1.5 min-w-0">
+              <div className="text-[10px] sm:text-[10.5px] font-bold text-[#5a6578] uppercase tracking-wider font-mono truncate">
                 Publishing Mode
               </div>
               <div>
                 {stats?.automationStatus?.publishPosture === "auto_publish" ? (
                   <span
-                    className="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full"
+                    className="inline-flex items-center text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 rounded-full"
                     style={{ background: "#eaf9ef", color: "#15803d", border: "1px solid #bbf7d0" }}
                   >
-                    <Send className="w-3 h-3 mr-1" />
-                    Auto-Publish Live
+                    <Send className="w-3 h-3 mr-1 shrink-0" />
+                    <span className="truncate">Auto-Publish</span>
                   </span>
                 ) : (
                   <span
-                    className="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full"
+                    className="inline-flex items-center text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 rounded-full"
                     style={{ background: "#eef4ff", color: "#2563eb", border: "1px solid rgba(37,99,235,0.25)" }}
                   >
-                    <FileText className="w-3 h-3 mr-1" />
-                    Save as WP Draft
+                    <FileText className="w-3 h-3 mr-1 shrink-0" />
+                    <span className="truncate">WP Draft</span>
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#fdf8f0] border border-[#1d293f]/[0.08] space-y-1">
-              <div className="text-[10.5px] font-bold text-[#5a6578] uppercase tracking-wider font-mono">
-                Schedule &amp; Timezone
+            <div className="p-3 sm:p-3.5 rounded-xl bg-[#fdf8f0] border border-[#1d293f]/[0.08] space-y-1 min-w-0">
+              <div className="text-[10px] sm:text-[10.5px] font-bold text-[#5a6578] uppercase tracking-wider font-mono truncate">
+                Schedule &amp; TZ
               </div>
               <div className="text-xs font-bold text-[#1d293f] truncate">
                 {stats?.automationStatus?.timezone || "Asia/Kolkata"}
               </div>
-              <div className="text-[11px] text-[#5a6578] font-mono">
+              <div className="text-[10.5px] sm:text-[11px] text-[#5a6578] font-mono truncate">
                 {stats?.automationStatus?.nextRunTime
                   ? `Next: ${new Date(stats.automationStatus.nextRunTime).toLocaleTimeString([], {
                       hour: "2-digit",
                       minute: "2-digit",
                     })}`
-                  : "Enable drip in Settings"}
+                  : "Enable in Settings"}
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#fdf8f0] border border-[#1d293f]/[0.08] space-y-1">
-              <div className="text-[10.5px] font-bold text-[#5a6578] uppercase tracking-wider font-mono">
-                Target WordPress Site
+            <div className="p-3 sm:p-3.5 rounded-xl bg-[#fdf8f0] border border-[#1d293f]/[0.08] space-y-1 min-w-0">
+              <div className="text-[10px] sm:text-[10.5px] font-bold text-[#5a6578] uppercase tracking-wider font-mono truncate">
+                Target Site
               </div>
               <div className="text-xs font-bold text-[#1d293f] truncate">
                 {cleanSiteDomain(stats?.wpStatus?.url)}
@@ -648,14 +646,14 @@ export function OverviewTab() {
                   href={stats.wpStatus.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center text-[11px] font-bold text-[#2563eb] hover:underline"
+                  className="inline-flex items-center text-[10.5px] sm:text-[11px] font-bold text-[#2563eb] hover:underline"
                 >
                   <span>Open Site</span>
                   <ExternalLink className="w-3 h-3 ml-1" />
                 </a>
               ) : (
-                <Link href="/settings" className="text-[11px] font-bold text-[#c6510c] hover:underline">
-                  Configure REST API →
+                <Link href="/settings" className="text-[10.5px] sm:text-[11px] font-bold text-[#c6510c] hover:underline">
+                  Configure API →
                 </Link>
               )}
             </div>
@@ -814,8 +812,8 @@ export function OverviewTab() {
             <p className="text-xs text-[#5a6578] mt-0.5">Live execution audit log for generated articles</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-full p-1 gap-1 bg-white border border-[#1d293f]/10 text-xs">
+          <div className="w-full sm:w-auto flex items-center gap-2 overflow-x-auto pb-0.5 sm:pb-0">
+            <div className="inline-flex rounded-full p-1 gap-1 bg-white border border-[#1d293f]/10 text-xs shrink-0">
               {(
                 [
                   { id: "all", label: `All (${runs.length})` },

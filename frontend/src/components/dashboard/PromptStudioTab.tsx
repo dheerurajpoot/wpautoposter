@@ -441,31 +441,33 @@ export function PromptStudioTab() {
           </div>
 
           {/* Status Badge & Global Actions */}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col md:flex-row items-center gap-3">
             <div className="bg-slate-800/80 border border-slate-700/80 px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs">
               <span className={`w-2 h-2 rounded-full ${isCustomized ? "bg-orange-400 animate-pulse" : "bg-emerald-400"}`} />
               <span className="text-slate-300 font-medium">
                 {isCustomized ? "Using Custom Prompt" : "Using System Defaults"}
               </span>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleResetPrompt}
-              className="bg-slate-800/60 border-slate-700 text-slate-200 hover:bg-slate-700 hover:text-white text-xs flex items-center gap-1.5"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Stage</span>
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => handleSavePrompt()}
-              disabled={saving}
-              className="bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs flex items-center gap-1.5 shadow-sm"
-            >
-              <Save className="w-3.5 h-3.5" />
-              <span>{saving ? "Saving..." : "Save Prompt"}</span>
-            </Button>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleResetPrompt}
+                className="bg-slate-800/60 border-slate-700 text-slate-200 hover:bg-slate-700 hover:text-white text-xs flex items-center gap-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Stage</span>
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => handleSavePrompt()}
+                disabled={saving}
+                className="bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs flex items-center gap-1.5 shadow-sm"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{saving ? "Saving..." : "Save Prompt"}</span>
+              </Button>
+            </div>
           </div>
         </div>
       </div>

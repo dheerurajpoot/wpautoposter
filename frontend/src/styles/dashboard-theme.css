@@ -48,13 +48,14 @@
 /* Signature Sidebar architectural navy surface */
 .wp-sidebar-surface {
   background: linear-gradient(175deg, #162033 0%, #0d1526 100%);
-  position: relative;
+  isolation: isolate;
 }
 
 .wp-sidebar-surface::before {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 0;
   pointer-events: none;
   background-image:
     linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
@@ -71,6 +72,7 @@
   right: -70px;
   width: 210px;
   height: 210px;
+  z-index: 0;
   border-radius: 50%;
   background: radial-gradient(rgba(242, 122, 46, 0.16), transparent 70%);
   pointer-events: none;
@@ -79,6 +81,71 @@
 .wp-sidebar-surface > * {
   position: relative;
   z-index: 1;
+}
+
+/* Mobile Navigation Drawer & Bottom App Dock Animations */
+@keyframes wpSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes wpSheetItemIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wpBackdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.wp-sheet-up {
+  animation: wpSheetUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.wp-sheet-item {
+  opacity: 0;
+  animation: wpSheetItemIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: calc(var(--stagger, 0) * 32ms);
+}
+
+.wp-backdrop-fade {
+  animation: wpBackdropFade 0.2s ease-out forwards;
+}
+
+.wp-bottom-dock {
+  background: rgba(22, 32, 51, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 -12px 32px -12px rgba(13, 21, 38, 0.55);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wp-sheet-up,
+  .wp-sheet-item,
+  .wp-backdrop-fade {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 /* Editorial Hero Banner Surface for Dashboard Pages */

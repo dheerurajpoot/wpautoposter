@@ -284,7 +284,7 @@ export function BillingTab() {
       </div>
 
       {/* User's Active Subscription & Validity Summary Card */}
-      <div className="wp-dash-hero p-6 sm:p-7 text-white">
+      <div className="wp-dash-hero p-4 sm:p-7 text-white">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
           {/* Plan Info */}
           <div className="space-y-2">
@@ -384,7 +384,7 @@ export function BillingTab() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
           {plans.map((plan) => {
             const isPopular = !!plan.popular;
             const isCurrentPlan = currentTier === plan.id.toLowerCase();
@@ -392,7 +392,7 @@ export function BillingTab() {
             return (
               <div
                 key={plan.id}
-                className={`bg-white rounded-2xl p-6 shadow-sm flex flex-col justify-between relative transition duration-200 ${
+                className={`bg-white rounded-2xl p-4 sm:p-6 shadow-sm flex flex-col justify-between relative transition duration-200 ${
                   isCurrentPlan
                     ? "border-2 border-emerald-500 ring-4 ring-emerald-500/15 shadow-xl shadow-emerald-500/5 bg-gradient-to-b from-emerald-50/30 via-white to-white"
                     : isPopular
@@ -519,13 +519,13 @@ export function BillingTab() {
 
       {/* Transaction History Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mt-8">
-        <div className="p-5 border-b border-slate-200 font-bold text-slate-800 text-base flex items-center justify-between">
+        <div className="p-4 sm:p-5 border-b border-slate-200 font-bold text-slate-800 text-sm sm:text-base flex items-center justify-between gap-2">
           <span>Invoices &amp; Transaction History</span>
           <Button
             size="sm"
             variant="outline"
             onClick={loadBillingData}
-            className="text-xs flex items-center space-x-1"
+            className="text-xs flex items-center space-x-1 shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>

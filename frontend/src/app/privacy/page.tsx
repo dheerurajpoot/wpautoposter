@@ -1,17 +1,28 @@
 import React from "react";
+import type { Metadata } from "next";
 import { PublicNavbar } from "@/components/public/PublicNavbar";
 import { PublicFooter } from "@/components/public/PublicFooter";
 import Link from "next/link";
 import { Shield, Lock, EyeOff } from "lucide-react";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 
-export const metadata = {
-  title: "Privacy Policy — WPAutoPoster",
-  description: "Learn how WPAutoPoster protects and encrypts user data, WordPress credentials, and complies with global privacy regulations.",
-};
+export const metadata: Metadata = buildPageMetadata({
+  title: "Privacy Policy",
+  description:
+    "Learn how WPAutoPoster protects and encrypts user data and WordPress credentials using AES-256 encryption, tenant isolation, and zero AI model training.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
+  const breadcrumbs = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Privacy Policy", path: "/privacy" },
+  ]);
+
   return (
     <div className="wp-public-site min-h-screen flex flex-col">
+      <JsonLd data={breadcrumbs} />
       <PublicNavbar />
 
       <section className="pt-20 pb-12 bg-slate-50 border-b border-slate-100">

@@ -128,6 +128,9 @@ export function PublicFooter({ onJumpStage }: PublicFooterProps) {
                 <Link href="/about">About Us</Link>
               </li>
               <li>
+                <Link href="/faq">FAQ &amp; Help</Link>
+              </li>
+              <li>
                 <Link href="/contact">Contact &amp; Support</Link>
               </li>
             </ul>
@@ -186,9 +189,11 @@ export function PublicFooter({ onJumpStage }: PublicFooterProps) {
           <span>© {new Date().getFullYear()} WPAutoPoster · wpautoposter.com · Built for WordPress REST API</span>
           <div className="ft-bottom-links">
             <Link href="/about">About</Link>
+            <Link href="/faq">FAQ</Link>
             <Link href="/contact">Contact</Link>
             <Link href="/privacy">Privacy</Link>
             <Link href="/terms">Terms</Link>
+            <Link href="/llms.txt">LLMs.txt</Link>
             <Link href="/login?mode=signin">Dashboard Sign In</Link>
             <Link href="/login?mode=signup">Free Trial</Link>
             <button className="ft-top-btn" type="button" onClick={handleBackToTop}>

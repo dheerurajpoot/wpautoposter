@@ -441,30 +441,30 @@ export function PromptStudioTab() {
           </div>
 
           {/* Status Badge & Global Actions */}
-          <div className="flex flex-col md:flex-row items-center gap-3">
-            <div className="bg-slate-800/80 border border-slate-700/80 px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs">
+          <div className="w-full md:w-auto flex flex-col sm:flex-row sm:items-center gap-2.5 shrink-0">
+            <div className="bg-slate-800/80 border border-slate-700/80 px-3.5 py-1.5 rounded-full flex items-center justify-center sm:justify-start gap-2 text-xs">
               <span className={`w-2 h-2 rounded-full ${isCustomized ? "bg-orange-400 animate-pulse" : "bg-emerald-400"}`} />
               <span className="text-slate-300 font-medium">
                 {isCustomized ? "Using Custom Prompt" : "Using System Defaults"}
               </span>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleResetPrompt}
-                className="bg-slate-800/60 border-slate-700 text-slate-200 hover:bg-slate-700 hover:text-white text-xs flex items-center gap-1.5"
+                className="w-full sm:w-auto justify-center bg-slate-800/60 border-slate-700 text-slate-200 hover:bg-slate-700 hover:text-white text-xs flex items-center gap-1.5"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                 <span>Reset Stage</span>
               </Button>
               <Button
                 size="sm"
                 onClick={() => handleSavePrompt()}
                 disabled={saving}
-                className="bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs flex items-center gap-1.5 shadow-sm"
+                className="w-full sm:w-auto justify-center bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs flex items-center gap-1.5 shadow-sm"
               >
-                <Save className="w-3.5 h-3.5" />
+                <Save className="w-3.5 h-3.5 shrink-0" />
                 <span>{saving ? "Saving..." : "Save Prompt"}</span>
               </Button>
             </div>
@@ -503,7 +503,7 @@ export function PromptStudioTab() {
       )}
 
       {/* ── 5 Stage Step Cards (Interactive Tab Navigation) ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
         {STAGES.map((stage, idx) => {
           const Icon = stage.icon;
           const isSelected = selectedStage === stage.id;
@@ -514,7 +514,9 @@ export function PromptStudioTab() {
             <button
               key={stage.id}
               onClick={() => handleStageSelect(stage.id)}
-              className={`p-3.5 rounded-xl border text-left transition-all duration-200 flex flex-col justify-between relative group ${
+              className={`p-3 sm:p-3.5 rounded-xl border text-left transition-all duration-200 flex flex-col justify-between relative group ${
+                idx === STAGES.length - 1 ? "col-span-2 lg:col-span-1" : ""
+              } ${
                 isSelected
                   ? "bg-blue-50/70 border-blue-600 shadow-sm ring-2 ring-blue-600/20"
                   : "bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs"
@@ -582,56 +584,56 @@ export function PromptStudioTab() {
           </div>
 
           {/* Mode Switcher Tabs */}
-          <div className="inline-flex p-1 bg-slate-200/80 rounded-xl self-start md:self-center">
+          <div className="w-full md:w-auto grid grid-cols-2 md:inline-flex p-1 bg-slate-200/80 rounded-xl">
             <button
               onClick={() => setActiveMode("simple")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+              className={`px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 transition whitespace-nowrap ${
                 activeMode === "simple"
                   ? "bg-white text-blue-700 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <Sliders className="w-3.5 h-3.5" />
-              <span>Quick Presets & Rules</span>
+              <Sliders className="w-3.5 h-3.5 shrink-0" />
+              <span>Quick Presets</span>
             </button>
             <button
               onClick={() => setActiveMode("advanced")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+              className={`px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 transition whitespace-nowrap ${
                 activeMode === "advanced"
                   ? "bg-white text-blue-700 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <Code2 className="w-3.5 h-3.5" />
-              <span>Advanced Prompt Editor</span>
+              <Code2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Prompt Editor</span>
             </button>
           </div>
         </div>
 
         {/* ── Mode 1: Quick Presets & Rules (User-Friendly Simple Mode) ── */}
         {activeMode === "simple" && (
-          <div className="p-6 space-y-8">
+          <div className="p-4 sm:p-6 space-y-6 sm:space-y-8">
             {/* Stage 3 Writer Options: Tone & Length */}
             {selectedStage === "stage3_draft" && (
               <>
                 {/* 1. Tone of Voice */}
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <label className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                       <span>1. Choose Writing Tone</span>
                       <span className="text-red-500">*</span>
                     </label>
-                    <span className="text-xs text-slate-400">Sets the voice and reading rhythm</span>
+                    <span className="text-[11px] sm:text-xs text-slate-400">Sets the voice and reading rhythm</span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
                     {TONE_PRESETS.map((t) => {
                       const isChecked = selectedTone === t.id;
                       return (
                         <div
                           key={t.id}
                           onClick={() => setSelectedTone(t.id)}
-                          className={`p-4 rounded-xl border cursor-pointer transition-all ${
+                          className={`p-3 sm:p-4 rounded-xl border cursor-pointer transition-all ${
                             isChecked
                               ? "bg-blue-50/60 border-blue-600 ring-2 ring-blue-600/15"
                               : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50"
@@ -666,14 +668,16 @@ export function PromptStudioTab() {
                     <span className="text-xs text-slate-400">Adjusts word count & section depth</span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {LENGTH_PRESETS.map((l) => {
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                    {LENGTH_PRESETS.map((l, idx) => {
                       const isChecked = selectedLength === l.id;
                       return (
                         <div
                           key={l.id}
                           onClick={() => setSelectedLength(l.id)}
-                          className={`p-4 rounded-xl border cursor-pointer transition-all ${
+                          className={`p-3 sm:p-4 rounded-xl border cursor-pointer transition-all ${
+                            idx === LENGTH_PRESETS.length - 1 ? "col-span-2 sm:col-span-1" : ""
+                          } ${
                             isChecked
                               ? "bg-blue-50/60 border-blue-600 ring-2 ring-blue-600/15"
                               : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50"
@@ -705,14 +709,14 @@ export function PromptStudioTab() {
                   <span className="text-xs text-slate-400">Controls AI image generation prompt aesthetics</span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
                   {IMAGE_STYLE_PRESETS.map((s) => {
                     const isChecked = selectedImageStyle === s.id;
                     return (
                       <div
                         key={s.id}
                         onClick={() => setSelectedImageStyle(s.id)}
-                        className={`p-4 rounded-xl border cursor-pointer transition-all ${
+                        className={`p-3 sm:p-4 rounded-xl border cursor-pointer transition-all ${
                           isChecked
                             ? "bg-blue-50/60 border-blue-600 ring-2 ring-blue-600/15"
                             : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50"
@@ -868,22 +872,22 @@ export function PromptStudioTab() {
             </div>
 
             {/* Bottom Actions */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-slate-100">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 pt-4 border-t border-slate-100">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleResetPrompt}
-                className="text-xs text-slate-600 hover:text-slate-900 border-slate-200 flex items-center gap-1.5"
+                className="w-full sm:w-auto justify-center text-xs text-slate-600 hover:text-slate-900 border-slate-200 flex items-center gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset to Platform Default</span>
               </Button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
                 <Button
                   onClick={() => handleSavePrompt()}
                   disabled={saving}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-5 py-2 flex items-center gap-1.5 shadow-sm"
+                  className="w-full sm:w-auto justify-center bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-5 py-2 flex items-center gap-1.5 shadow-sm"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{saving ? "Saving Changes..." : "Save Custom Prompt"}</span>

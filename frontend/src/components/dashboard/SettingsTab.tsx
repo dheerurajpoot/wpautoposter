@@ -433,14 +433,14 @@ export function SettingsTab() {
             </div>
 
             {/* Test Connection Button */}
-            <div className="flex items-center space-x-2 shrink-0">
+            <div className="w-full sm:w-auto flex items-center shrink-0">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={testing || !wpBaseUrl || !wpApiUser}
                 onClick={handleTestWordPress}
-                className="bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200 hover:border-emerald-300 text-xs font-semibold shadow-xs flex items-center space-x-1.5 transition"
+                className="w-full sm:w-auto justify-center bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200 hover:border-emerald-300 text-xs font-semibold shadow-xs flex items-center space-x-1.5 transition"
               >
                 <Activity className={`w-3.5 h-3.5 ${testing ? "animate-spin text-emerald-600" : "text-emerald-500"}`} />
                 <span>{testing ? "Testing Connection..." : "Test WordPress Connection"}</span>
@@ -671,11 +671,11 @@ export function SettingsTab() {
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
                 Publishing Mode
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                 {/* Auto Publish */}
                 <div
                   onClick={() => setPublishPosture("auto_publish")}
-                  className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex items-start space-x-3 ${
+                  className={`p-3 sm:p-3.5 rounded-xl border-2 cursor-pointer transition flex flex-col sm:flex-row items-start gap-2.5 sm:space-x-3 sm:gap-0 ${
                     publishPosture === "auto_publish"
                       ? "border-emerald-500 bg-emerald-50/40 shadow-xs"
                       : "border-slate-200 hover:border-slate-300 bg-white"
@@ -690,15 +690,15 @@ export function SettingsTab() {
                   >
                     <Send className="w-4 h-4" />
                   </div>
-                  <div className="space-y-0.5">
-                    <div className="flex items-center space-x-2">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1 sm:space-x-2">
                       <span className="text-xs font-bold text-slate-900">Auto-Publish Live</span>
-                      <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">
+                      <span className="text-[9.5px] sm:text-[10px] font-semibold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">
                         Recommended
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Articles immediately go live on your WordPress blog on schedule without requiring manual approval.
+                      Articles immediately go live on your WordPress blog on schedule.
                     </p>
                   </div>
                 </div>
@@ -706,7 +706,7 @@ export function SettingsTab() {
                 {/* Drafts Only */}
                 <div
                   onClick={() => setPublishPosture("always_draft")}
-                  className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex items-start space-x-3 ${
+                  className={`p-3 sm:p-3.5 rounded-xl border-2 cursor-pointer transition flex flex-col sm:flex-row items-start gap-2.5 sm:space-x-3 sm:gap-0 ${
                     publishPosture === "always_draft"
                       ? "border-blue-500 bg-blue-50/40 shadow-xs"
                       : "border-slate-200 hover:border-slate-300 bg-white"
@@ -721,10 +721,10 @@ export function SettingsTab() {
                   >
                     <FileText className="w-4 h-4" />
                   </div>
-                  <div className="space-y-0.5">
+                  <div className="space-y-0.5 min-w-0">
                     <span className="text-xs font-bold text-slate-900 block">Create Drafts Only</span>
                     <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Articles are saved as WordPress Drafts so you can preview, edit, and hit publish manually.
+                      Articles are saved as WordPress Drafts for manual review first.
                     </p>
                   </div>
                 </div>
@@ -1079,7 +1079,7 @@ export function SettingsTab() {
               </span>
             </div>
 
-            <div className="flex items-center space-x-2">
+            <div className="w-full sm:w-auto grid grid-cols-2 sm:flex items-center gap-2">
               {!activeProject?.is_default && (
                 <Button
                   type="button"
@@ -1091,9 +1091,9 @@ export function SettingsTab() {
                       showToast(`"${activeProject.name}" set as your default project`, "success");
                     }
                   }}
-                  className="text-xs text-slate-700 border-slate-200 hover:bg-slate-50"
+                  className="w-full sm:w-auto justify-center text-xs text-slate-700 border-slate-200 hover:bg-slate-50"
                 >
-                  Set as Default Project
+                  Set as Default
                 </Button>
               )}
 
@@ -1116,7 +1116,9 @@ export function SettingsTab() {
                       }
                     }
                   }}
-                  className="text-xs text-rose-600 border-rose-200 hover:bg-rose-50 flex items-center space-x-1"
+                  className={`${
+                    activeProject.is_default ? "col-span-2 sm:col-span-1" : ""
+                  } w-full sm:w-auto justify-center text-xs text-rose-600 border-rose-200 hover:bg-rose-50 flex items-center space-x-1`}
                 >
                   <Trash2 className="w-3 h-3" />
                   <span>Delete Project</span>
@@ -1127,7 +1129,7 @@ export function SettingsTab() {
         )}
 
         {/* ── Save Settings Bar ────────────────────────────────────── */}
-        <div className="sticky bottom-4 z-20 bg-white/95 backdrop-blur-md p-4 rounded-2xl border border-slate-200 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="sticky bottom-2 md:bottom-4 z-20 bg-white/95 backdrop-blur-md p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center space-x-2 text-xs text-slate-600">
             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>
@@ -1138,7 +1140,7 @@ export function SettingsTab() {
           <Button
             type="submit"
             disabled={saving}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm px-6 py-2.5 rounded-xl shadow-md shadow-blue-600/20 flex items-center justify-center space-x-2 transition"
+            className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm px-6 py-2.5 rounded-xl shadow-md shadow-blue-600/20 flex items-center justify-center space-x-2 transition"
           >
             {saving ? (
               <>

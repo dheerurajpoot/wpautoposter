@@ -183,8 +183,8 @@ export function AdminDashboardTab() {
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
       {/* ── EXECUTIVE COMMAND HERO BANNER ────────────────────────────────── */}
-      <div className="wp-dash-hero p-6 sm:p-7">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="wp-dash-hero p-4 sm:p-7">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 lg:gap-6">
           <div className="space-y-2.5 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">
               <span
@@ -222,12 +222,12 @@ export function AdminDashboardTab() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="w-full lg:w-auto grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={loadData}
               disabled={loading}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold text-[#e6ecf5] bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 transition"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold text-[#e6ecf5] bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 transition whitespace-nowrap"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               <span>Refresh</span>
@@ -235,13 +235,13 @@ export function AdminDashboardTab() {
 
             <Link
               href="/admin/support"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold text-white transition hover:-translate-y-0.5"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold text-white transition hover:-translate-y-0.5 whitespace-nowrap"
               style={{
                 background: "#f27a2e",
                 boxShadow: "0 10px 22px -10px rgba(242,122,46,0.75)",
               }}
             >
-              <LifeBuoy className="w-3.5 h-3.5" />
+              <LifeBuoy className="w-3.5 h-3.5 shrink-0" />
               <span>Support Desk</span>
               {unreadSupportCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full text-[10.5px] font-mono bg-[#162033] text-[#ffba8c]">
@@ -252,13 +252,13 @@ export function AdminDashboardTab() {
 
             <Link
               href="/admin/subscriptions"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold text-white transition hover:-translate-y-0.5"
+              className="col-span-2 sm:col-span-1 w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold text-white transition hover:-translate-y-0.5 whitespace-nowrap"
               style={{
                 background: "#2563eb",
                 boxShadow: "0 10px 22px -10px rgba(37,99,235,0.75)",
               }}
             >
-              <CreditCard className="w-3.5 h-3.5" />
+              <CreditCard className="w-3.5 h-3.5 shrink-0" />
               <span>Subscriptions</span>
               {pendingCryptoCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full text-[10.5px] font-mono bg-white text-[#1d4ed8]">
@@ -332,27 +332,27 @@ export function AdminDashboardTab() {
       </div>
 
       {/* ── 4-CARD EXECUTIVE KPI GRID ────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* KPI 1: Tenants & Conversion */}
-        <div className="wp-dash-card wp-dash-card-hover p-5">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono">
+        <div className="wp-dash-card wp-dash-card-hover p-3.5 sm:p-5">
+          <div className="flex items-center justify-between gap-1.5 mb-2">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono truncate">
               Total Tenants
             </span>
-            <div className="p-2 rounded-xl" style={{ background: "#eef4ff", color: "#2563eb" }}>
-              <Users className="w-4 h-4" />
+            <div className="p-1.5 sm:p-2 rounded-xl shrink-0" style={{ background: "#eef4ff", color: "#2563eb" }}>
+              <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#1d293f]">{totalUsers}</span>
+          <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2">
+            <span className="text-2xl sm:text-3xl font-extrabold text-[#1d293f]">{totalUsers}</span>
             <span
-              className="text-[11px] font-bold px-2 py-0.5 rounded-full font-mono"
+              className="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full font-mono"
               style={{ background: "#eaf9ef", color: "#15803d" }}
             >
               {paidConversion}% paid
             </span>
           </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-[#5a6578] font-medium flex-wrap">
+          <div className="mt-1.5 sm:mt-2 flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-[#5a6578] font-medium flex-wrap">
             <span className="text-[#2563eb] font-bold">{metrics?.totalPaidUsers ?? 0} Paid</span>
             <span>•</span>
             <span>{metrics?.totalFreeUsers ?? 0} Free</span>
@@ -366,93 +366,93 @@ export function AdminDashboardTab() {
         </div>
 
         {/* KPI 2: Realized Revenue */}
-        <div className="wp-dash-card wp-dash-card-hover p-5">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono">
-              Realized Revenue
+        <div className="wp-dash-card wp-dash-card-hover p-3.5 sm:p-5">
+          <div className="flex items-center justify-between gap-1.5 mb-2">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono truncate">
+              Revenue
             </span>
-            <div className="p-2 rounded-xl" style={{ background: "#eaf9ef", color: "#15803d" }}>
-              <CreditCard className="w-4 h-4" />
+            <div className="p-1.5 sm:p-2 rounded-xl shrink-0" style={{ background: "#eaf9ef", color: "#15803d" }}>
+              <CreditCard className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-[#1d293f]">
+          <div className="text-xl sm:text-3xl font-extrabold text-[#1d293f] truncate">
             ₹{(metrics?.payuRevenueINR ?? 0).toLocaleString()}
           </div>
-          <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+          <div className="mt-1.5 sm:mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] sm:text-xs">
             <span className="font-bold text-[#15803d] font-mono">
               + ${(metrics?.usdtRevenueUSD ?? 0).toLocaleString()} USDT
             </span>
             {pendingCryptoCount > 0 ? (
               <Link
                 href="/admin/subscriptions"
-                className="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                className="text-[10.5px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full"
                 style={{ background: "#fdece0", color: "#c6510c" }}
               >
                 {pendingCryptoCount} pending
               </Link>
             ) : (
-              <span className="text-[11px] text-[#5a6578]">All verified</span>
+              <span className="text-[10.5px] sm:text-[11px] text-[#5a6578]">All verified</span>
             )}
           </div>
         </div>
 
         {/* KPI 3: Articles & Reliability */}
-        <div className="wp-dash-card wp-dash-card-hover p-5">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono">
-              Articles Published
+        <div className="wp-dash-card wp-dash-card-hover p-3.5 sm:p-5">
+          <div className="flex items-center justify-between gap-1.5 mb-2">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono truncate">
+              Articles Live
             </span>
-            <div className="p-2 rounded-xl" style={{ background: "#fdece0", color: "#c6510c" }}>
-              <Layers className="w-4 h-4" />
+            <div className="p-1.5 sm:p-2 rounded-xl shrink-0" style={{ background: "#fdece0", color: "#c6510c" }}>
+              <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#1d293f]">{metrics?.totalPublished ?? 0}</span>
+          <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2">
+            <span className="text-2xl sm:text-3xl font-extrabold text-[#1d293f]">{metrics?.totalPublished ?? 0}</span>
             <span
-              className="text-[11px] font-bold px-2 py-0.5 rounded-full font-mono"
+              className="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full font-mono"
               style={{ background: "#eaf9ef", color: "#15803d" }}
             >
               {metrics?.globalSuccessRate ?? 100}% ok
             </span>
           </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-[#5a6578] font-medium">
-            <span>{siteStats?.plannedKeywords ?? 0} queued next</span>
+          <div className="mt-1.5 sm:mt-2 flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-[#5a6578] font-medium">
+            <span>{siteStats?.plannedKeywords ?? 0} queued</span>
             <span>•</span>
-            <span>{metrics?.totalKeywords ?? 0} total KWs</span>
+            <span>{metrics?.totalKeywords ?? 0} KWs</span>
           </div>
         </div>
 
         {/* KPI 4: Connected Sites & Automation */}
-        <div className="wp-dash-card wp-dash-card-hover p-5">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono">
-              Connected WP Sites
+        <div className="wp-dash-card wp-dash-card-hover p-3.5 sm:p-5">
+          <div className="flex items-center justify-between gap-1.5 mb-2">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#5a6578] font-mono truncate">
+              WP Sites
             </span>
-            <div className="p-2 rounded-xl" style={{ background: "#162033", color: "#6ee7b7" }}>
-              <Globe className="w-4 h-4" />
+            <div className="p-1.5 sm:p-2 rounded-xl shrink-0" style={{ background: "#162033", color: "#6ee7b7" }}>
+              <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#1d293f]">
+          <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2">
+            <span className="text-2xl sm:text-3xl font-extrabold text-[#1d293f]">
               {siteStats?.connectedSites ?? 0}
             </span>
-            <span className="text-xs font-semibold text-[#15803d]">
-              {siteStats?.cronActiveSites ?? metrics?.activeAutomatedTenants ?? 0} auto-cron
+            <span className="text-[11px] sm:text-xs font-semibold text-[#15803d]">
+              {siteStats?.cronActiveSites ?? metrics?.activeAutomatedTenants ?? 0} cron
             </span>
           </div>
-          <div className="mt-2 flex items-center justify-between text-xs">
+          <div className="mt-1.5 sm:mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] sm:text-xs">
             <span className="text-[#5a6578] font-medium">
               {siteStats?.healthySites ?? 0} healthy
             </span>
             {erroredSitesCount > 0 ? (
               <Link
                 href="/admin/users"
-                className="text-[11px] font-bold text-rose-600 hover:underline"
+                className="text-[10.5px] sm:text-[11px] font-bold text-rose-600 hover:underline"
               >
-                {erroredSitesCount} need attention →
+                {erroredSitesCount} errors →
               </Link>
             ) : (
-              <span className="text-[11px] font-semibold text-[#15803d]">0 active errors</span>
+              <span className="text-[10.5px] sm:text-[11px] font-semibold text-[#15803d]">0 errors</span>
             )}
           </div>
         </div>
@@ -791,56 +791,56 @@ export function AdminDashboardTab() {
       </div>
 
       {/* ── QUICK ADMIN MODULES ROW ──────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Link href="/admin/keywords" className="wp-dash-card wp-dash-card-hover p-5 group">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <Link href="/admin/keywords" className="wp-dash-card wp-dash-card-hover p-3.5 sm:p-5 group">
           <div className="flex items-center justify-between">
-            <div className="p-2.5 rounded-xl" style={{ background: "#eaf9ef", color: "#15803d" }}>
-              <CalendarClock className="w-5 h-5" />
+            <div className="p-2 sm:p-2.5 rounded-xl" style={{ background: "#eaf9ef", color: "#15803d" }}>
+              <CalendarClock className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <ArrowRight className="w-4 h-4 text-[#5a6578] group-hover:text-[#15803d] group-hover:translate-x-1 transition" />
           </div>
-          <div className="mt-3.5 font-extrabold text-[#1d293f] text-sm">Keywords &amp; Schedules</div>
-          <p className="text-xs text-[#5a6578] mt-1">
-            Inspect, run, retry, pause, or edit every planned and published keyword platform-wide.
+          <div className="mt-2.5 sm:mt-3.5 font-extrabold text-[#1d293f] text-xs sm:text-sm">Keywords &amp; Schedules</div>
+          <p className="text-[11px] sm:text-xs text-[#5a6578] mt-1 leading-snug">
+            Inspect, run, retry, pause, or edit planned &amp; published keywords.
           </p>
         </Link>
 
-        <Link href="/admin/users" className="wp-dash-card wp-dash-card-hover p-5 group">
+        <Link href="/admin/users" className="wp-dash-card wp-dash-card-hover p-3.5 sm:p-5 group">
           <div className="flex items-center justify-between">
-            <div className="p-2.5 rounded-xl" style={{ background: "#eef4ff", color: "#2563eb" }}>
-              <Users className="w-5 h-5" />
+            <div className="p-2 sm:p-2.5 rounded-xl" style={{ background: "#eef4ff", color: "#2563eb" }}>
+              <Users className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <ArrowRight className="w-4 h-4 text-[#5a6578] group-hover:text-[#2563eb] group-hover:translate-x-1 transition" />
           </div>
-          <div className="mt-3.5 font-extrabold text-[#1d293f] text-sm">Users, Sites &amp; Errors</div>
-          <p className="text-xs text-[#5a6578] mt-1">
-            Manage tenants, audit connected WordPress sites, diagnose 401/403 errors &amp; run live tests.
+          <div className="mt-2.5 sm:mt-3.5 font-extrabold text-[#1d293f] text-xs sm:text-sm">Users, Sites &amp; Errors</div>
+          <p className="text-[11px] sm:text-xs text-[#5a6578] mt-1 leading-snug">
+            Manage tenants, audit WordPress sites, &amp; diagnose 401/403 errors.
           </p>
         </Link>
 
-        <Link href="/admin/subscriptions" className="wp-dash-card wp-dash-card-hover p-5 group">
+        <Link href="/admin/subscriptions" className="wp-dash-card wp-dash-card-hover p-3.5 sm:p-5 group">
           <div className="flex items-center justify-between">
-            <div className="p-2.5 rounded-xl" style={{ background: "#fef3c7", color: "#b45309" }}>
-              <CreditCard className="w-5 h-5" />
+            <div className="p-2 sm:p-2.5 rounded-xl" style={{ background: "#fef3c7", color: "#b45309" }}>
+              <CreditCard className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <ArrowRight className="w-4 h-4 text-[#5a6578] group-hover:text-[#b45309] group-hover:translate-x-1 transition" />
           </div>
-          <div className="mt-3.5 font-extrabold text-[#1d293f] text-sm">Subscriptions &amp; Payments</div>
-          <p className="text-xs text-[#5a6578] mt-1">
-            Review PayU, USDT Crypto &amp; manual transactions, approve upgrades, and update wallets.
+          <div className="mt-2.5 sm:mt-3.5 font-extrabold text-[#1d293f] text-xs sm:text-sm">Subscriptions &amp; Pay</div>
+          <p className="text-[11px] sm:text-xs text-[#5a6578] mt-1 leading-snug">
+            Review PayU, USDT Crypto transactions &amp; approve upgrades.
           </p>
         </Link>
 
-        <Link href="/admin/support" className="wp-dash-card wp-dash-card-hover p-5 group">
+        <Link href="/admin/support" className="wp-dash-card wp-dash-card-hover p-3.5 sm:p-5 group">
           <div className="flex items-center justify-between">
-            <div className="p-2.5 rounded-xl" style={{ background: "#fdece0", color: "#c6510c" }}>
-              <LifeBuoy className="w-5 h-5" />
+            <div className="p-2 sm:p-2.5 rounded-xl" style={{ background: "#fdece0", color: "#c6510c" }}>
+              <LifeBuoy className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <ArrowRight className="w-4 h-4 text-[#5a6578] group-hover:text-[#c6510c] group-hover:translate-x-1 transition" />
           </div>
-          <div className="mt-3.5 font-extrabold text-[#1d293f] text-sm">Support Desk</div>
-          <p className="text-xs text-[#5a6578] mt-1">
-            View customer support requests, inspect their site &amp; plan context, and send solutions.
+          <div className="mt-2.5 sm:mt-3.5 font-extrabold text-[#1d293f] text-xs sm:text-sm">Support Desk</div>
+          <p className="text-[11px] sm:text-xs text-[#5a6578] mt-1 leading-snug">
+            View user requests, check site context, &amp; send solutions.
           </p>
         </Link>
       </div>

@@ -601,18 +601,18 @@ export function AdminUsersTab() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:items-center gap-2">
           {/* Segmented View Switcher */}
-          <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold">
+          <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold">
             <button
               onClick={() => setActiveView("users")}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg transition ${
+              className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg transition whitespace-nowrap ${
                 activeView === "users"
                   ? "bg-white text-emerald-800 shadow-xs border border-slate-200/80"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <Users className="w-3.5 h-3.5" />
+              <Users className="w-3.5 h-3.5 shrink-0" />
               <span>Users &amp; Tenants</span>
               <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-100 text-slate-700">
                 {users.length}
@@ -620,14 +620,14 @@ export function AdminUsersTab() {
             </button>
             <button
               onClick={() => setActiveView("sites")}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg transition ${
+              className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg transition whitespace-nowrap ${
                 activeView === "sites"
                   ? "bg-white text-emerald-800 shadow-xs border border-slate-200/80"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <Globe className="w-3.5 h-3.5" />
-              <span>Connected Sites &amp; Errors</span>
+              <Globe className="w-3.5 h-3.5 shrink-0" />
+              <span>Sites &amp; Errors</span>
               {siteStats.withErrors > 0 ? (
                 <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-100 text-rose-700 font-bold">
                   {siteStats.withErrors} issues
@@ -644,7 +644,7 @@ export function AdminUsersTab() {
             variant="outline"
             size="sm"
             onClick={refreshAll}
-            className="h-9 text-xs border-slate-300 shadow-xs"
+            className="w-full sm:w-auto justify-center h-9 text-xs border-slate-300 shadow-xs"
           >
             <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loadingUsers || loadingSites ? "animate-spin" : ""}`} />
             <span>Refresh</span>
@@ -658,59 +658,59 @@ export function AdminUsersTab() {
       {activeView === "users" && (
         <div className="space-y-5">
           {/* Analytics KPI Stat Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-                <span>Total Tenants</span>
-                <Users className="w-4 h-4 text-slate-400" />
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+            <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+              <div className="flex items-center justify-between text-[11px] sm:text-xs text-slate-500 font-medium">
+                <span className="truncate">Total Tenants</span>
+                <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0" />
               </div>
-              <div className="text-2xl font-black text-slate-900 mt-1.5">{userStats.total}</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">{userStats.connectedSites} WP sites connected</div>
+              <div className="text-xl sm:text-2xl font-black text-slate-900 mt-1.5">{userStats.total}</div>
+              <div className="text-[10.5px] sm:text-[11px] text-slate-400 mt-0.5 truncate">{userStats.connectedSites} sites connected</div>
             </div>
 
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-xs text-emerald-700 font-medium">
-                <span>Paid Subscribers</span>
-                <Zap className="w-4 h-4 text-emerald-600" />
+            <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+              <div className="flex items-center justify-between text-[11px] sm:text-xs text-emerald-700 font-medium">
+                <span className="truncate">Paid Plans</span>
+                <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" />
               </div>
-              <div className="text-2xl font-black text-emerald-700 mt-1.5">{userStats.paid}</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">
+              <div className="text-xl sm:text-2xl font-black text-emerald-700 mt-1.5">{userStats.paid}</div>
+              <div className="text-[10.5px] sm:text-[11px] text-slate-400 mt-0.5 truncate">
                 {userStats.total > 0 ? `${Math.round((userStats.paid / userStats.total) * 100)}% conversion` : "0%"}
               </div>
             </div>
 
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-xs text-teal-700 font-medium">
-                <span>Active Automations</span>
-                <Globe className="w-4 h-4 text-teal-600" />
+            <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+              <div className="flex items-center justify-between text-[11px] sm:text-xs text-teal-700 font-medium">
+                <span className="truncate">Auto-Cron</span>
+                <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-600 shrink-0" />
               </div>
-              <div className="text-2xl font-black text-teal-700 mt-1.5">{userStats.automated}</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Cron auto-posting active</div>
+              <div className="text-xl sm:text-2xl font-black text-teal-700 mt-1.5">{userStats.automated}</div>
+              <div className="text-[10.5px] sm:text-[11px] text-slate-400 mt-0.5 truncate">Auto-posting active</div>
             </div>
 
             <button
               onClick={() => setStatusFilter(statusFilter === "errors" ? "all" : "errors")}
-              className={`text-left p-4 rounded-xl border shadow-xs transition ${
+              className={`text-left p-3 sm:p-4 rounded-xl border shadow-xs transition ${
                 statusFilter === "errors"
                   ? "bg-rose-50 border-rose-300 ring-1 ring-rose-400/40"
                   : "bg-white border-slate-200 hover:border-rose-300"
               }`}
             >
-              <div className="flex items-center justify-between text-xs text-rose-600 font-medium">
-                <span>Tenants With Errors</span>
-                <ShieldAlert className="w-4 h-4 text-rose-500" />
+              <div className="flex items-center justify-between text-[11px] sm:text-xs text-rose-600 font-medium">
+                <span className="truncate">With Errors</span>
+                <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-500 shrink-0" />
               </div>
-              <div className="text-2xl font-black text-rose-600 mt-1.5">{userStats.withErrors}</div>
-              <div className="text-[11px] text-slate-500 mt-0.5">Click to filter error accounts</div>
+              <div className="text-xl sm:text-2xl font-black text-rose-600 mt-1.5">{userStats.withErrors}</div>
+              <div className="text-[10.5px] sm:text-[11px] text-slate-500 mt-0.5 truncate">Tap to filter errors</div>
             </button>
 
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs col-span-2 lg:col-span-1">
-              <div className="flex items-center justify-between text-xs text-slate-600 font-medium">
-                <span>Suspended</span>
-                <Ban className="w-4 h-4 text-rose-400" />
+            <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs col-span-2 lg:col-span-1">
+              <div className="flex items-center justify-between text-[11px] sm:text-xs text-slate-600 font-medium">
+                <span className="truncate">Suspended</span>
+                <Ban className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-400 shrink-0" />
               </div>
-              <div className="text-2xl font-black text-slate-800 mt-1.5">{userStats.suspended}</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Platform access blocked</div>
+              <div className="text-xl sm:text-2xl font-black text-slate-800 mt-1.5">{userStats.suspended}</div>
+              <div className="text-[10.5px] sm:text-[11px] text-slate-400 mt-0.5 truncate">Access blocked</div>
             </div>
           </div>
 
@@ -1098,80 +1098,80 @@ export function AdminUsersTab() {
       {activeView === "sites" && (
         <div className="space-y-5">
           {/* Site Health KPI Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
             <button
               onClick={() => setSiteHealthFilter("all")}
-              className={`text-left p-4 rounded-xl border shadow-xs transition ${
+              className={`text-left p-3 sm:p-4 rounded-xl border shadow-xs transition ${
                 siteHealthFilter === "all" ? "bg-slate-50 border-slate-400" : "bg-white border-slate-200"
               }`}
             >
-              <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-                <span>Total Sites</span>
-                <Globe className="w-4 h-4 text-slate-400" />
+              <div className="flex items-center justify-between text-[11px] sm:text-xs text-slate-500 font-medium">
+                <span className="truncate">Total Sites</span>
+                <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0" />
               </div>
-              <div className="text-2xl font-black text-slate-900 mt-1.5">{siteStats.total}</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">All tenant projects</div>
+              <div className="text-xl sm:text-2xl font-black text-slate-900 mt-1.5">{siteStats.total}</div>
+              <div className="text-[10.5px] sm:text-[11px] text-slate-400 mt-0.5 truncate">All tenant projects</div>
             </button>
 
             <button
               onClick={() => setSiteHealthFilter("healthy")}
-              className={`text-left p-4 rounded-xl border shadow-xs transition ${
+              className={`text-left p-3 sm:p-4 rounded-xl border shadow-xs transition ${
                 siteHealthFilter === "healthy" ? "bg-emerald-50 border-emerald-400" : "bg-white border-slate-200"
               }`}
             >
-              <div className="flex items-center justify-between text-xs text-emerald-700 font-medium">
-                <span>Configured &amp; Ready</span>
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <div className="flex items-center justify-between text-[11px] sm:text-xs text-emerald-700 font-medium">
+                <span className="truncate">Ready Sites</span>
+                <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" />
               </div>
-              <div className="text-2xl font-black text-emerald-700 mt-1.5">{siteStats.configured}</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">URL, user &amp; pass set</div>
+              <div className="text-xl sm:text-2xl font-black text-emerald-700 mt-1.5">{siteStats.configured}</div>
+              <div className="text-[10.5px] sm:text-[11px] text-slate-400 mt-0.5 truncate">URL, user &amp; pass set</div>
             </button>
 
             <button
               onClick={() => setSiteHealthFilter("automated")}
-              className={`text-left p-4 rounded-xl border shadow-xs transition ${
+              className={`text-left p-3 sm:p-4 rounded-xl border shadow-xs transition ${
                 siteHealthFilter === "automated" ? "bg-teal-50 border-teal-400" : "bg-white border-slate-200"
               }`}
             >
-              <div className="flex items-center justify-between text-xs text-teal-700 font-medium">
-                <span>Cron Active</span>
-                <Activity className="w-4 h-4 text-teal-600" />
+              <div className="flex items-center justify-between text-[11px] sm:text-xs text-teal-700 font-medium">
+                <span className="truncate">Cron Active</span>
+                <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-600 shrink-0" />
               </div>
-              <div className="text-2xl font-black text-teal-700 mt-1.5">{siteStats.automated}</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Auto-publishing on schedule</div>
+              <div className="text-xl sm:text-2xl font-black text-teal-700 mt-1.5">{siteStats.automated}</div>
+              <div className="text-[10.5px] sm:text-[11px] text-slate-400 mt-0.5 truncate">Auto-publishing</div>
             </button>
 
             <button
               onClick={() => setSiteHealthFilter("errors")}
-              className={`text-left p-4 rounded-xl border shadow-xs transition ${
+              className={`text-left p-3 sm:p-4 rounded-xl border shadow-xs transition ${
                 siteHealthFilter === "errors" ? "bg-rose-50 border-rose-400" : "bg-white border-slate-200"
               }`}
             >
-              <div className="flex items-center justify-between text-xs text-rose-600 font-medium">
-                <span>Connection / Run Errors</span>
-                <ShieldAlert className="w-4 h-4 text-rose-500" />
+              <div className="flex items-center justify-between text-[11px] sm:text-xs text-rose-600 font-medium">
+                <span className="truncate">Run Errors</span>
+                <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-500 shrink-0" />
               </div>
-              <div className="text-2xl font-black text-rose-600 mt-1.5">{siteStats.withErrors}</div>
-              <div className="text-[11px] text-slate-500 mt-0.5">401, 403, timeout, failures</div>
+              <div className="text-xl sm:text-2xl font-black text-rose-600 mt-1.5">{siteStats.withErrors}</div>
+              <div className="text-[10.5px] sm:text-[11px] text-slate-500 mt-0.5 truncate">401, 403, failures</div>
             </button>
 
             <button
               onClick={() => setSiteHealthFilter("incomplete")}
-              className={`text-left p-4 rounded-xl border shadow-xs transition col-span-2 lg:col-span-1 ${
+              className={`text-left p-3 sm:p-4 rounded-xl border shadow-xs transition col-span-2 lg:col-span-1 ${
                 siteHealthFilter === "incomplete" ? "bg-amber-50 border-amber-400" : "bg-white border-slate-200"
               }`}
             >
-              <div className="flex items-center justify-between text-xs text-amber-700 font-medium">
-                <span>Incomplete Setup</span>
-                <WifiOff className="w-4 h-4 text-amber-500" />
+              <div className="flex items-center justify-between text-[11px] sm:text-xs text-amber-700 font-medium">
+                <span className="truncate">Incomplete Setup</span>
+                <WifiOff className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500 shrink-0" />
               </div>
-              <div className="text-2xl font-black text-amber-700 mt-1.5">{siteStats.incomplete}</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Missing WP credentials</div>
+              <div className="text-xl sm:text-2xl font-black text-amber-700 mt-1.5">{siteStats.incomplete}</div>
+              <div className="text-[10.5px] sm:text-[11px] text-slate-400 mt-0.5 truncate">Missing credentials</div>
             </button>
           </div>
 
           {/* Search & Batch Live Connection Test Bar */}
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+          <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
               <Input
@@ -1183,8 +1183,8 @@ export function AdminUsersTab() {
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 overflow-x-auto">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+              <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
                 {[
                   { id: "all", label: "All Sites" },
                   { id: "errors", label: "With Errors" },
@@ -1209,7 +1209,7 @@ export function AdminUsersTab() {
               <Button
                 onClick={handleTestAllConfiguredSites}
                 disabled={testingAllSites || loadingSites}
-                className="h-9 text-xs bg-slate-900 hover:bg-slate-800 text-white font-semibold"
+                className="w-full sm:w-auto justify-center h-9 text-xs bg-slate-900 hover:bg-slate-800 text-white font-semibold"
               >
                 {testingAllSites ? (
                   <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />

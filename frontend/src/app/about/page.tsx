@@ -1,15 +1,25 @@
 import React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicNavbar } from "@/components/public/PublicNavbar";
 import { PublicFooter } from "@/components/public/PublicFooter";
 import { RedesignIcon } from "@/components/public/RedesignIcons";
+import { JsonLd } from "@/components/seo/JsonLd";
+import {
+  SITE_NAME,
+  SITE_URL,
+  buildBreadcrumbJsonLd,
+  buildOrganizationJsonLd,
+  buildPageMetadata,
+} from "@/lib/seo";
 import "@/styles/public-redesign.css";
 
-export const metadata = {
-  title: "About Us – WPAutoPoster",
+export const metadata: Metadata = buildPageMetadata({
+  title: "About Us – Autonomous WordPress SEO Platform",
   description:
-    "Learn how WPAutoPoster powers autonomous WordPress content operations with 6 specialized AI agents and a RankMath 85+ score guarantee.",
-};
+    "Learn how WPAutoPoster powers autonomous WordPress content operations with 6 specialized AI agents, live fact grounding, and a RankMath 85+ score guarantee.",
+  path: "/about",
+});
 
 const PRINCIPLES = [
   {
@@ -55,8 +65,22 @@ const STANDARD_ITEMS = [
 ];
 
 export default function AboutPage() {
+  const aboutSchema = {
+    "@context": "https://schema.org",
+    "@type": "AboutPage",
+    name: `About ${SITE_NAME}`,
+    url: `${SITE_URL}/about`,
+    mainEntity: buildOrganizationJsonLd(),
+  };
+
+  const breadcrumbs = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "About", path: "/about" },
+  ]);
+
   return (
     <div className="wp-public-site">
+      <JsonLd data={[aboutSchema, breadcrumbs]} />
       <PublicNavbar />
 
       <main id="top">

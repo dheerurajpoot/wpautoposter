@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
 import { useProject } from "@/context/project-context";
+import { getAuthToken } from "@/lib/api";
 import { AuthScreen } from "@/components/auth/AuthScreen";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
@@ -45,6 +46,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { activeProject } = useProject();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -54,7 +60,15 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const isPublicRoute = publicRoutes.includes(pathname || "");
   const isHomePage = pathname === "/" || pathname === "";
 
-  if (loading) {
+  // Render public marketing & legal pages immediately in SSR HTML for crawlers and instant paint
+  if (isPublicRoute) {
+    return <>{children}</>;
+  }
+
+  const hasStoredToken = mounted && Boolean(getAuthToken());
+
+  // On '/', render SSR LandingPage immediately for crawlers/visitors; only show loader when verifying an active session token
+  if (loading && (!isHomePage || hasStoredToken)) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: "#fdf8f0" }}>
         <div className="flex flex-col items-center space-y-3">
@@ -65,10 +79,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
     );
-  }
-
-  if (isPublicRoute) {
-    return <>{children}</>;
   }
 
   if (isHomePage && !user) {

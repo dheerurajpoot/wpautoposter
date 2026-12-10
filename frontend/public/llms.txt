@@ -1,0 +1,35 @@
+# WPAutoPoster
+
+> WPAutoPoster is an autonomous WordPress SEO and AI content publishing platform powered by a 6-agent editorial pipeline. It converts target keywords into fact-checked, long-form articles (2,000+ words) with RankMath 85+ SEO metadata, FAQ schema blocks, and sub-100 KB WebP featured images, publishing directly via the official WordPress REST API with zero WordPress plugins required.
+
+WPAutoPoster is designed for niche site operators, SaaS growth teams, bloggers, and multi-client SEO agencies who need scalable, factually grounded organic traffic operations with full tenant credential isolation.
+
+## Core Capabilities
+
+- **6-Stage Multi-Agent Pipeline**: Sequentially executes Keyword Intelligence (Orion), Live Fact Research & Citation Grounding (Veritas), Long-Form Anti-Fluff Content Drafting (Minerva), AI WebP Featured Image Studio (DaVinci), 8-Point SEO & Quality Gates (Aegis), and WordPress REST API Dispatch (Hermes).
+- **RankMath 85+ Native Optimization**: Injects focus keywords in the title, URL slug, opening 100 words, H2/H3 subheadings, image alt attributes, and sub-155 character meta descriptions, plus kebab-case heading IDs and RankMath post meta registration.
+- **Zero Plugin Required**: Connects directly over WordPress 4.7+ REST API using WordPress Application Passwords encrypted at rest with AES-256.
+- **Autonomous Drip Scheduling**: Automated cron scheduler supports per-project daily publishing quotas, multi-timezone slots, and `auto_publish` or `always_draft` modes.
+- **Dynamic Prompt Studio**: Offers quick presets for tone, length, and visual style alongside full raw stage prompt customization per WordPress project.
+- **Multi-Tenant & Multi-Site Management**: Manage 1 to 25 WordPress websites from a unified workspace with isolated queues, AI engines (Google Gemini & OpenAI GPT-4o), and custom prompts.
+
+## Pricing Plans
+
+- **Free Trial ($0)**: 3 articles free trial, 1 WordPress project, RankMath 85+ optimization, Prompt Studio access, no credit card required.
+- **Starter (₹999/mo or $10 USDT)**: 30 articles/month, 1 WordPress project, AI research & citations, WebP images (<100 KB), daily drip autopilot.
+- **Pro Publisher (₹2,499/mo or $25 USDT)**: 100 articles/month, up to 5 WordPress projects, multi-model Gemini + OpenAI support, priority drip & support.
+- **Agency Scale (₹6,999/mo or $70 USDT)**: 300 articles/month, up to 25 client WordPress sites, multi-tenant isolation, batch CSV ingestion, dedicated 1-on-1 support.
+
+## Key Public Pages
+
+- [Homepage & Platform Overview](https://wpautoposter.com/): Interactive 6-stage pipeline demo, ROI calculator, comparison table, and pricing.
+- [About WPAutoPoster](https://wpautoposter.com/about): Mission, factual grounding standards, privacy principles, and engineering architecture.
+- [Frequently Asked Questions](https://wpautoposter.com/faq): WordPress REST API setup, RankMath 85+ mechanics, AI fact-checking, billing (PayU & USDT), and AES-256 security.
+- [Contact & Support](https://wpautoposter.com/contact): Direct email support (`amitkumarteam90@gmail.com`) and help resources.
+- [Start Free Trial / Sign In](https://wpautoposter.com/login): Create an account or sign in to the publishing studio.
+- [Privacy Policy](https://wpautoposter.com/privacy): AES-256 encryption, strict tenant isolation, GDPR/CCPA rights, and no-training guarantee.
+- [Terms of Service](https://wpautoposter.com/terms): Subscription terms, quotas, billing, and cancellation policies.
+
+## Detailed LLM Reference
+
+- [Full Platform Documentation (llms-full.txt)](https://wpautoposter.com/llms-full.txt): Extended technical specification of all 6 agents, SEO QA gates, integration steps, pricing, and complete FAQ answers.

@@ -1,0 +1,108 @@
+# WPAutoPoster — Complete Technical & Product Reference
+
+> Canonical URL: https://wpautoposter.com
+> Support Email: amitkumarteam90@gmail.com
+> Category: WordPress SEO Automation SaaS · Autonomous Multi-Agent Content Platform
+
+---
+
+## 1. Product Summary
+
+WPAutoPoster automates end-to-end WordPress SEO content operations. Users connect one or more WordPress sites using standard WordPress Application Passwords (WordPress 4.7+ REST API—zero third-party WordPress plugin required), queue keywords or import them via CSV, customize voice and prompts in Prompt Studio, and run automated daily drip schedules or on-demand publishing.
+
+Unlike generic single-prompt AI writers that hallucinate claims or output thin copy that fails Google helpful-content and SEO checks, WPAutoPoster runs every topic through a deterministic 6-agent pipeline with factual research grounding, an anti-fluff editorial pass, automated WebP featured visual generation, and an 8-point RankMath 85+ QA gate prior to WordPress REST dispatch.
+
+---
+
+## 2. The 6-Stage Autonomous Publishing Pipeline
+
+### Stage 01 — Orion (Keyword Intelligence & SERP Analysis)
+- Parses search intent (informational, commercial, transactional) and SERP content gaps.
+- Clusters long-tail related semantic terms for topical coverage.
+- Enforces an automated **Deduplication & Cannibalization Gate** across existing site content so two posts do not compete for the same primary focus keyword.
+
+### Stage 02 — Veritas (Fact Research & Source Grounding)
+- Fetches and inspects live web sources to ground claims, vendor plan prices, definitions, and statistics before drafting begins.
+- Explicitly isolates unverified details into an unknowns list instead of fabricating numbers.
+
+### Stage 03 — Minerva (Long-Form Content Engine)
+- Writes deep, scannable articles (~1,500 to 2,500+ words depending on length preset).
+- Supports configurable brand tones via Prompt Studio (Professional & Authoritative, Conversational & Engaging, Educational & Step-by-Step, Bold & Persuasive) plus custom brand rules.
+- Runs an anti-fluff editing pass to eliminate filler and places clean H2/H3 structures, takeaway boxes, comparison points, and FAQ sections structured for Schema markup.
+
+### Stage 04 — DaVinci (AI Studio Featured Images)
+- Generates a clean 1600×900 visual brief matched to selectable styles (Photorealistic Editorial, Clean Minimalist Vector, Dark Tech Studio, Vibrant Abstract Isometric) while strictly prohibiting broken text, letters, and watermarks.
+- Compresses images to WebP under 100 KB for strong Core Web Vitals (LCP) and uploads directly to the WordPress Media Library with SEO alt text.
+
+### Stage 05 — Aegis (RankMath 85+ Verification & 8 QA Gates)
+Every generated draft must pass 8 automated quality and SEO gates:
+1. Primary focus keyword included in SEO title (target 50–60 chars).
+2. Clean, readable URL slug containing the focus keyword.
+3. Concise meta description under 155 characters with focus keyword.
+4. Focus keyword naturally present in the opening 100 words.
+5. Focus keyword present in H2/H3 subheadings with unique kebab-case heading anchor IDs (`id="..."`).
+6. Balanced keyword density without stuffing.
+7. Internal linking opportunities and FAQ block verification.
+8. Compressed featured media bound with alt text + RankMath SEO score (`85+`) written to post meta fields.
+
+### Stage 06 — Hermes (WordPress REST API Publishing)
+- Publishes via HTTPS to WordPress core REST API (`/wp-json/wp/v2/posts` and `/media`).
+- Automatically assigns WordPress categories, tags, featured media ID, RankMath metadata, and chosen post status (`publish` or `draft`).
+
+---
+
+## 3. Supported AI Models & Integrations
+
+- **AI Engines**: Managed Google Gemini cluster and OpenAI GPT-4o (users can also configure custom API keys per project if desired).
+- **CMS Integration**: WordPress REST API (WordPress 4.7+) authenticated with WordPress Application Passwords. No WordPress plugin installation needed.
+- **Payment Gateways**: PayU India (Cards, UPI, NetBanking in INR) and USDT Cryptocurrency transfers (TRC20, BEP20, ERC20).
+
+---
+
+## 4. Subscription Tiers & Quotas
+
+| Plan | Monthly Price | Monthly Articles | Connected Sites | Key Features |
+| --- | --- | --- | --- | --- |
+| Free Trial | $0 | 3 articles | 1 site | RankMath 85+, Prompt Studio, REST API connection |
+| Starter | ₹999 / $10 USDT | 30 articles | 1 site | Daily drip autopilot, Veritas grounding, WebP images (<100 KB) |
+| Pro Publisher | ₹2,499 / $25 USDT | 100 articles | Up to 5 sites | Independent queues & prompts, Gemini + OpenAI models, 1-click switcher |
+| Agency Scale | ₹6,999 / $70 USDT | 300 articles | Up to 25 sites | Multi-tenant client isolation, batch CSV ingestion, 1-on-1 support |
+
+---
+
+## 5. Security, Privacy & Tenant Isolation
+
+- WordPress Application Passwords and custom AI API keys are encrypted at rest with **AES-256**.
+- All API traffic uses TLS/HTTPS encryption.
+- Multi-tenant database partitioning prevents cross-user data access.
+- Private drafts, keywords, and Prompt Studio instructions are **never sold** and **never used to train public or foundation AI models**.
+
+---
+
+## 6. Frequently Asked Questions
+
+- **How do I connect my WordPress website?**
+  Go to WordPress Admin → Users → Profile → Application Passwords, generate an Application Password, and paste your WordPress URL, username, and generated password into WPAutoPoster Settings to test and connect in under 60 seconds.
+- **Do I need a WordPress plugin?**
+  No. WPAutoPoster uses WordPress's built-in core REST API for posts, categories, tags, media uploads, and SEO post metadata.
+- **How does WPAutoPoster avoid keyword cannibalization?**
+  Stage 1 Orion scans your existing published articles and queue before drafting so duplicate focus keywords are flagged and deduplicated.
+- **Can I control auto-publish vs draft review?**
+  Yes. Each project independently supports either `Auto-Publish Live` or `Create Drafts Only` (`always_draft`) so editors can review before going live.
+- **Can agencies manage multiple client domains?**
+  Yes. Pro Publisher supports up to 5 WordPress projects and Agency Scale supports up to 25 isolated client websites with separate schedules, credentials, and prompt profiles.
+
+---
+
+## 7. Official URLs
+
+- Homepage: https://wpautoposter.com/
+- About: https://wpautoposter.com/about
+- FAQ: https://wpautoposter.com/faq
+- Contact: https://wpautoposter.com/contact
+- Sign In / Free Trial: https://wpautoposter.com/login
+- Privacy Policy: https://wpautoposter.com/privacy
+- Terms of Service: https://wpautoposter.com/terms
+- Sitemap: https://wpautoposter.com/sitemap.xml
+- Robots: https://wpautoposter.com/robots.txt
+- LLM Summary: https://wpautoposter.com/llms.txt

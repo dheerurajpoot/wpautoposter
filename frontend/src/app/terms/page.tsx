@@ -1,17 +1,28 @@
 import React from "react";
+import type { Metadata } from "next";
 import { PublicNavbar } from "@/components/public/PublicNavbar";
 import { PublicFooter } from "@/components/public/PublicFooter";
 import Link from "next/link";
 import { Shield, FileText } from "lucide-react";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 
-export const metadata = {
-  title: "Terms of Service — WPAutoPoster",
-  description: "Terms and conditions governing the use of WPAutoPoster SaaS platform and WordPress content automation services.",
-};
+export const metadata: Metadata = buildPageMetadata({
+  title: "Terms of Service",
+  description:
+    "Terms and conditions governing the use of WPAutoPoster SaaS platform, subscriptions, WordPress REST API access, and automated publishing services.",
+  path: "/terms",
+});
 
 export default function TermsPage() {
+  const breadcrumbs = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Terms of Service", path: "/terms" },
+  ]);
+
   return (
     <div className="wp-public-site min-h-screen flex flex-col">
+      <JsonLd data={breadcrumbs} />
       <PublicNavbar />
 
       <section className="pt-20 pb-12 bg-slate-50 border-b border-slate-100">

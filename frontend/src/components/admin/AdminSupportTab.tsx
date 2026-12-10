@@ -283,7 +283,7 @@ export function AdminSupportTab() {
     >
       {/* ── TOP ADMIN HEADER BANNER ──────────────────────────────────────── */}
       <div
-        className="relative overflow-hidden rounded-[22px] p-6 sm:p-7 text-white shadow-lg"
+        className="relative overflow-hidden rounded-[22px] p-4 sm:p-7 text-white shadow-lg"
         style={{
           background: "linear-gradient(155deg, #162033 0%, #0d1526 100%)",
           border: "1px solid rgba(255,255,255,0.09)",
@@ -327,7 +327,7 @@ export function AdminSupportTab() {
             type="button"
             onClick={() => loadTickets()}
             disabled={loading}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/15 transition shrink-0"
+            className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/15 transition shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh Inbox</span>
@@ -335,26 +335,26 @@ export function AdminSupportTab() {
         </div>
 
         {/* Live Stats Strip */}
-        <div className="relative z-10 mt-5 pt-4 border-t border-white/10 grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div className="rounded-xl px-3.5 py-2.5 bg-white/5 border border-white/10">
-            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#93a6c0]">Needs Attention</div>
-            <div className="text-xl font-extrabold text-[#ffba8c] mt-0.5">{stats.unreadByAdmin}</div>
+        <div className="relative z-10 mt-5 pt-4 border-t border-white/10 grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
+          <div className="rounded-xl px-3 py-2.5 bg-white/5 border border-white/10">
+            <div className="text-[10px] sm:text-[10.5px] font-semibold uppercase tracking-wider text-[#93a6c0] truncate">Needs Attention</div>
+            <div className="text-lg sm:text-xl font-extrabold text-[#ffba8c] mt-0.5">{stats.unreadByAdmin}</div>
           </div>
-          <div className="rounded-xl px-3.5 py-2.5 bg-white/5 border border-white/10">
-            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#93a6c0]">Open</div>
-            <div className="text-xl font-extrabold text-white mt-0.5">{stats.open}</div>
+          <div className="rounded-xl px-3 py-2.5 bg-white/5 border border-white/10">
+            <div className="text-[10px] sm:text-[10.5px] font-semibold uppercase tracking-wider text-[#93a6c0] truncate">Open</div>
+            <div className="text-lg sm:text-xl font-extrabold text-white mt-0.5">{stats.open}</div>
           </div>
-          <div className="rounded-xl px-3.5 py-2.5 bg-white/5 border border-white/10">
-            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#93a6c0]">In Progress</div>
-            <div className="text-xl font-extrabold text-[#93c5fd] mt-0.5">{stats.inProgress}</div>
+          <div className="rounded-xl px-3 py-2.5 bg-white/5 border border-white/10">
+            <div className="text-[10px] sm:text-[10.5px] font-semibold uppercase tracking-wider text-[#93a6c0] truncate">In Progress</div>
+            <div className="text-lg sm:text-xl font-extrabold text-[#93c5fd] mt-0.5">{stats.inProgress}</div>
           </div>
-          <div className="rounded-xl px-3.5 py-2.5 bg-white/5 border border-white/10">
-            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#93a6c0]">Answered</div>
-            <div className="text-xl font-extrabold text-[#6ee7b7] mt-0.5">{stats.answered}</div>
+          <div className="rounded-xl px-3 py-2.5 bg-white/5 border border-white/10">
+            <div className="text-[10px] sm:text-[10.5px] font-semibold uppercase tracking-wider text-[#93a6c0] truncate">Answered</div>
+            <div className="text-lg sm:text-xl font-extrabold text-[#6ee7b7] mt-0.5">{stats.answered}</div>
           </div>
-          <div className="rounded-xl px-3.5 py-2.5 bg-white/5 border border-white/10 col-span-2 sm:col-span-1">
-            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#93a6c0]">Resolved</div>
-            <div className="text-xl font-extrabold text-[#cbd5e1] mt-0.5">{stats.resolved}</div>
+          <div className="rounded-xl px-3 py-2.5 bg-white/5 border border-white/10 col-span-2 sm:col-span-1">
+            <div className="text-[10px] sm:text-[10.5px] font-semibold uppercase tracking-wider text-[#93a6c0] truncate">Resolved</div>
+            <div className="text-lg sm:text-xl font-extrabold text-[#cbd5e1] mt-0.5">{stats.resolved}</div>
           </div>
         </div>
       </div>

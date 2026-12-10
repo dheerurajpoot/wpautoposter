@@ -547,10 +547,10 @@ export function AdminKeywordsTab() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
           <Button
             onClick={handleOpenAdd}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-9 px-3.5 shadow-sm flex items-center gap-1.5"
+            className="col-span-2 sm:col-span-1 w-full sm:w-auto justify-center bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-9 px-3.5 shadow-sm flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
             <span>Add Keyword</span>
@@ -561,7 +561,7 @@ export function AdminKeywordsTab() {
             size="sm"
             onClick={handleExportCsv}
             disabled={items.length === 0}
-            className="h-9 text-xs border-slate-300 text-slate-700"
+            className="w-full sm:w-auto justify-center h-9 text-xs border-slate-300 text-slate-700"
           >
             <FileDown className="w-3.5 h-3.5 mr-1.5 text-slate-500" />
             <span>Export CSV</span>
@@ -572,7 +572,7 @@ export function AdminKeywordsTab() {
             size="sm"
             onClick={loadData}
             disabled={loading}
-            className="h-9 text-xs border-slate-300 text-slate-700"
+            className="w-full sm:w-auto justify-center h-9 text-xs border-slate-300 text-slate-700"
           >
             <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
@@ -581,7 +581,7 @@ export function AdminKeywordsTab() {
       </div>
 
       {/* ── PLATFORM KEYWORD KPI CARDS (Clickable Quick Filters) ─────── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
         {[
           {
             id: "all",
@@ -637,7 +637,7 @@ export function AdminKeywordsTab() {
             <button
               key={card.id}
               onClick={() => setStatusFilter(card.id)}
-              className={`text-left p-4 rounded-xl border transition-all shadow-xs hover:shadow-sm ${
+              className={`text-left p-3 sm:p-4 rounded-xl border transition-all shadow-xs hover:shadow-sm ${
                 active ? card.ring + " ring-1 ring-emerald-500/20" : "bg-white border-slate-200 hover:border-slate-300"
               }`}
             >

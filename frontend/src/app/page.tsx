@@ -1,16 +1,35 @@
-"use client";
-
 import React from "react";
-import { useAuth } from "@/context/auth-context";
-import { OverviewTab } from "@/components/dashboard/OverviewTab";
-import { LandingPage } from "@/components/landing/LandingPage";
+import type { Metadata } from "next";
+import { HomePageClient } from "@/components/landing/HomePageClient";
+import { JsonLd } from "@/components/seo/JsonLd";
+import {
+  buildOrganizationJsonLd,
+  buildPageMetadata,
+  buildSoftwareApplicationJsonLd,
+  buildWebSiteJsonLd,
+} from "@/lib/seo";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "WPAutoPoster – Publish 100+ Rank-Ready WordPress Articles on Autopilot",
+  description:
+    "Turn raw keywords into fact-checked, long-form WordPress articles with AI-crafted WebP featured images, native RankMath 85+ SEO optimization, and automated drip scheduling.",
+  path: "/",
+});
 
 export default function HomePage() {
-  const { user } = useAuth();
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      buildOrganizationJsonLd(),
+      buildWebSiteJsonLd(),
+      buildSoftwareApplicationJsonLd(),
+    ],
+  };
 
-  if (!user) {
-    return <LandingPage />;
-  }
-
-  return <OverviewTab />;
+  return (
+    <>
+      <JsonLd data={structuredData} />
+      <HomePageClient />
+    </>
+  );
 }

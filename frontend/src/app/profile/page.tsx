@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { ProfileTab } from "@/components/dashboard/ProfileTab";
+import { NOINDEX_METADATA } from "@/lib/seo";
 
-export const metadata = {
-  title: "Account Profile & Projects | WPAutoPoster",
+export const metadata: Metadata = {
+  title: "Account Profile & Projects",
   description: "Manage your personal profile details, projects, connected WordPress sites, credentials, and subscription lifecycle.",
+  ...NOINDEX_METADATA,
 };
 
 export default function ProfilePage() {

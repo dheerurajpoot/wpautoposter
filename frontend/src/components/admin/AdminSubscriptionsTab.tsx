@@ -461,10 +461,10 @@ export function AdminSubscriptionsTab() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
           <Button
             onClick={() => openManualModal()}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-9 px-3.5 shadow-sm flex items-center gap-1.5"
+            className="col-span-2 sm:col-span-1 w-full sm:w-auto justify-center bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-9 px-3.5 shadow-sm flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
             <span>Record Payment / Grant Plan</span>
@@ -475,7 +475,7 @@ export function AdminSubscriptionsTab() {
             size="sm"
             onClick={handleExportCsv}
             disabled={filteredTransactions.length === 0}
-            className="h-9 text-xs border-slate-300 text-slate-700"
+            className="w-full sm:w-auto justify-center h-9 text-xs border-slate-300 text-slate-700"
           >
             <FileDown className="w-3.5 h-3.5 mr-1.5 text-slate-500" />
             <span>Export CSV</span>
@@ -488,7 +488,7 @@ export function AdminSubscriptionsTab() {
               loadPaymentsData();
               loadWallets();
             }}
-            className="h-9 text-xs border-slate-300 text-slate-700"
+            className="w-full sm:w-auto justify-center h-9 text-xs border-slate-300 text-slate-700"
           >
             <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
@@ -497,41 +497,41 @@ export function AdminSubscriptionsTab() {
       </div>
 
       {/* ── BILLING KPI SUMMARY CARDS ────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Total Realized Revenue</span>
-            <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600">
-              <CreditCard className="w-4 h-4" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between gap-1.5 text-[11px] sm:text-xs font-semibold text-slate-500">
+            <span className="truncate">Realized Revenue</span>
+            <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 shrink-0">
+              <CreditCard className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black text-slate-900 mt-2">
+          <div className="text-xl sm:text-2xl font-black text-slate-900 mt-1.5 sm:mt-2 truncate">
             ₹{stats.totalRevenueINR.toLocaleString()}
           </div>
-          <div className="text-xs font-semibold text-emerald-700 mt-1">
+          <div className="text-[11px] sm:text-xs font-semibold text-emerald-700 mt-1 truncate">
             + ${stats.totalRevenueUSDT.toLocaleString()} USDT
           </div>
         </div>
 
         <button
           onClick={() => setActiveTab("pending")}
-          className={`text-left p-5 rounded-2xl border shadow-xs transition ${
+          className={`text-left p-3.5 sm:p-5 rounded-2xl border shadow-xs transition ${
             stats.pendingCount > 0
               ? "bg-amber-50/70 border-amber-300 hover:border-amber-400"
               : "bg-white border-slate-200 hover:border-slate-300"
           }`}
         >
-          <div className="flex items-center justify-between text-xs font-semibold text-amber-800">
-            <span>Pending Approvals</span>
-            <div className="p-1.5 rounded-lg bg-amber-100 text-amber-700">
-              <Clock className="w-4 h-4" />
+          <div className="flex items-center justify-between gap-1.5 text-[11px] sm:text-xs font-semibold text-amber-800">
+            <span className="truncate">Pending Approvals</span>
+            <div className="p-1.5 rounded-lg bg-amber-100 text-amber-700 shrink-0">
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black text-slate-900 mt-2">{stats.pendingCount}</div>
-          <div className="text-xs text-slate-500 mt-1">
+          <div className="text-xl sm:text-2xl font-black text-slate-900 mt-1.5 sm:mt-2">{stats.pendingCount}</div>
+          <div className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">
             {stats.pendingCryptoCount > 0
-              ? `${stats.pendingCryptoCount} USDT awaiting verification`
-              : "All submissions reviewed"}
+              ? `${stats.pendingCryptoCount} USDT pending`
+              : "All reviewed"}
           </div>
         </button>
 
@@ -540,34 +540,34 @@ export function AdminSubscriptionsTab() {
             setActiveTab("transactions");
             setStatusFilter("all");
           }}
-          className="text-left bg-white p-5 rounded-2xl border border-slate-200 hover:border-slate-300 shadow-xs transition"
+          className="text-left bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 hover:border-slate-300 shadow-xs transition"
         >
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>All Transactions</span>
-            <div className="p-1.5 rounded-lg bg-sky-50 text-sky-600">
-              <Receipt className="w-4 h-4" />
+          <div className="flex items-center justify-between gap-1.5 text-[11px] sm:text-xs font-semibold text-slate-500">
+            <span className="truncate">All Transactions</span>
+            <div className="p-1.5 rounded-lg bg-sky-50 text-sky-600 shrink-0">
+              <Receipt className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black text-slate-900 mt-2">{stats.totalTransactions}</div>
-          <div className="text-xs text-slate-500 mt-1">
-            <span className="text-emerald-700 font-semibold">{stats.completedCount} completed</span>
+          <div className="text-xl sm:text-2xl font-black text-slate-900 mt-1.5 sm:mt-2">{stats.totalTransactions}</div>
+          <div className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">
+            <span className="text-emerald-700 font-semibold">{stats.completedCount} ok</span>
             {" · "}
-            <span>{stats.rejectedOrFailedCount} rejected/failed</span>
+            <span>{stats.rejectedOrFailedCount} failed</span>
           </div>
         </button>
 
         <button
           onClick={() => setActiveTab("subscribers")}
-          className="text-left bg-white p-5 rounded-2xl border border-slate-200 hover:border-emerald-300 shadow-xs transition"
+          className="text-left bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 hover:border-emerald-300 shadow-xs transition"
         >
-          <div className="flex items-center justify-between text-xs font-semibold text-emerald-700">
-            <span>Paid Subscribers</span>
-            <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600">
-              <Users className="w-4 h-4" />
+          <div className="flex items-center justify-between gap-1.5 text-[11px] sm:text-xs font-semibold text-emerald-700">
+            <span className="truncate">Paid Subscribers</span>
+            <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 shrink-0">
+              <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black text-emerald-700 mt-2">{stats.activeSubscribersCount}</div>
-          <div className="text-xs text-slate-500 mt-1">
+          <div className="text-xl sm:text-2xl font-black text-emerald-700 mt-1.5 sm:mt-2">{stats.activeSubscribersCount}</div>
+          <div className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">
             {stats.expiredSubscribersCount > 0 ? (
               <span className="text-rose-600 font-semibold">{stats.expiredSubscribersCount} expired plans</span>
             ) : (
@@ -578,7 +578,7 @@ export function AdminSubscriptionsTab() {
       </div>
 
       {/* ── SUB-NAVIGATION TABS ──────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 pb-3">
         {[
           { id: "transactions", label: "All Transactions", count: stats.totalTransactions, icon: Receipt },
           { id: "pending", label: "Pending Approvals", count: stats.pendingCount, icon: BadgeCheck, highlight: stats.pendingCount > 0 },

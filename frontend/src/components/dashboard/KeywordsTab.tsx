@@ -494,10 +494,10 @@ export function KeywordsTab() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5">
           <Button
             onClick={handleOpenAdd}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold flex items-center space-x-1.5 shadow-sm"
+            className="col-span-2 sm:col-span-1 w-full sm:w-auto justify-center bg-blue-600 hover:bg-blue-700 text-white font-semibold flex items-center space-x-1.5 shadow-sm"
           >
             <Plus className="w-4 h-4" />
             <span>Add Topic Idea</span>
@@ -506,7 +506,7 @@ export function KeywordsTab() {
           <Button
             variant="outline"
             onClick={() => setIsImportOpen(true)}
-            className="border-slate-300 text-slate-700 hover:bg-slate-50 flex items-center space-x-1.5"
+            className="w-full sm:w-auto justify-center border-slate-300 text-slate-700 hover:bg-slate-50 flex items-center space-x-1.5"
           >
             <FileUp className="w-4 h-4 text-slate-500" />
             <span>Import CSV</span>
@@ -515,7 +515,7 @@ export function KeywordsTab() {
           <a
             href={`/api/dashboard/keywords/export-csv?token=${encodeURIComponent(getAuthToken() || "")}&projectId=${encodeURIComponent(activeProject?.id || "")}`}
             download="keyword.csv"
-            className="inline-flex items-center space-x-1.5 px-3 py-2 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-semibold transition"
+            className="w-full sm:w-auto justify-center inline-flex items-center space-x-1.5 px-3 py-2 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-semibold transition"
           >
             <FileDown className="w-4 h-4 text-slate-500" />
             <span>Export CSV</span>
@@ -524,29 +524,29 @@ export function KeywordsTab() {
       </div>
 
       {/* ── CLEAN, WRITER-FOCUSED KPI STATS ────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Topics</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1">{stats.total}</div>
-          <div className="text-xs text-slate-400 mt-1">In your content library</div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div className="text-[10.5px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Total Topics</div>
+          <div className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">{stats.total}</div>
+          <div className="text-[11px] sm:text-xs text-slate-400 mt-1 truncate">In your content library</div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <div className="text-xs font-semibold text-blue-600 uppercase tracking-wider">In Queue (Planned)</div>
-          <div className="text-2xl font-bold text-blue-600 mt-1">{stats.planned}</div>
-          <div className="text-xs text-blue-400 mt-1">Awaiting auto-publish</div>
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div className="text-[10.5px] sm:text-xs font-semibold text-blue-600 uppercase tracking-wider truncate">In Queue</div>
+          <div className="text-xl sm:text-2xl font-bold text-blue-600 mt-1">{stats.planned}</div>
+          <div className="text-[11px] sm:text-xs text-blue-400 mt-1 truncate">Awaiting auto-publish</div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <div className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">Live on WordPress</div>
-          <div className="text-2xl font-bold text-emerald-600 mt-1">{stats.published}</div>
-          <div className="text-xs text-emerald-500 mt-1">Active blog posts</div>
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div className="text-[10.5px] sm:text-xs font-semibold text-emerald-600 uppercase tracking-wider truncate">Live on WP</div>
+          <div className="text-xl sm:text-2xl font-bold text-emerald-600 mt-1">{stats.published}</div>
+          <div className="text-[11px] sm:text-xs text-emerald-500 mt-1 truncate">Active blog posts</div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Drafts &amp; Others</div>
-          <div className="text-2xl font-bold text-slate-800 mt-1">{stats.drafts + stats.failed + stats.inProgress}</div>
-          <div className="text-xs text-slate-400 mt-1">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div className="text-[10.5px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Drafts &amp; Others</div>
+          <div className="text-xl sm:text-2xl font-bold text-slate-800 mt-1">{stats.drafts + stats.failed + stats.inProgress}</div>
+          <div className="text-[11px] sm:text-xs text-slate-400 mt-1 truncate">
             {stats.drafts} drafts • {stats.failed} failed
           </div>
         </div>
